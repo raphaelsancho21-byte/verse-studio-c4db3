@@ -73,3 +73,22 @@ document.querySelectorAll('[data-section]').forEach(b=>b.onclick=()=>{let n=b.da
 document.querySelectorAll('[data-right-tab]').forEach(b=>b.onclick=()=>showRight(b.dataset.rightTab));$('openStyles').onclick=()=>showLeft('text');showLeft('media');showRight('ai');
 const feedback=new MutationObserver(()=>{$('aiFeedback').textContent=$('status').textContent;});feedback.observe($('status'),{childList:true,characterData:true,subtree:true});
 $('audioApply').onclick=async()=>{let c=chosen(),a=asset(c?.asset);if(recording||!a||a.kind!=='audio')return say('Selecione um clipe de áudio.');let b=$('audioApply');b.disabled=true;pause();try{say('Processando áudio no navegador…');let {processAudio}=await import('./web.js');let source=await processAudio(a.file,['-ss',String(c.in),'-t',String(c.duration)]);let speed=Number($('speed').value);let f=await audioEffects(source,{speed,pitch:Number($('pitch').value),bass:Number($('bass').value),treble:Number($('treble').value)},c.duration);let before=assets.length;await importFiles([f]);if(assets.length===before)throw Error('Falha ao carregar áudio processado.');if(!clips.includes(c))throw Error('Clipe original foi removido.');checkpoint();c.asset=assets.at(-1).id;c.in=0;c.duration=assets.at(-1).duration;render();say('Áudio processado. Se necessário, gere novamente as letras para sincronizar.');}catch(e){say(e.message);}finally{b.disabled=false;}};
+
+let translating=false;
+function translationBusy(active){translating=active;$('translateLyrics').disabled=active;$('restoreLyrics').disabled=active;$('translateLyrics').textContent=active?'Traduzindo…':'Traduzir todas as letras';}
+$('translateLyrics').onclick=async()=>{
+ if(recording||translating)return;
+ let list=clips.filter(c=>c.lane==='text'&&c.text.trim()).sort((a,b)=>a.start-b.start);
+ if(!list.length)return say('Gere ou adicione letras na timeline primeiro.');
+ pause();translationBusy(true);
+ const target=$('translationLanguage').value;
+ const source=list.map(c=>({id:c.id,text:c.text,start:c.start,duration:c.duration,original:c.originalLyrics?.text??c.text,words:clone(c.words||[]),originalWords:clone(c.originalLyrics?.words??c.words??[])}));
+ try{
+ let result=[];
+ for(let i=0;i<source.length;i+=40){let batch=source.slice(i,i+40);say('Traduzindo letras '+(i+1)+'–'+(i+batch.length)+' de '+source.length+'…');let r=await webFetch('/api/translate-lyrics',{body:JSON.stringify({lines:batch.map(c=>c.original),target})}),j=await r.json();if(!r.ok)throw Error(j.error);result.push(...j.lines);}
+ if(recording||source.some(x=>{let c=clips.find(y=>y.id===x.id);return !c||c.text!==x.text||c.start!==x.start||c.duration!==x.duration;}))throw Error('A timeline mudou durante a tradução. Tente novamente.');
+ pause();checkpoint();source.forEach((x,i)=>{let c=clips.find(y=>y.id===x.id);c.originalLyrics={text:x.original,words:x.originalWords};c.text=result[i];c.translationLanguage=target;let words=c.text.split(/\s+/);c.words=words.map((text,k)=>({text,start:k*c.duration/words.length,end:(k+1)*c.duration/words.length}));});
+ render();say('Tradução aplicada a '+source.length+' trechos. Áudio e tempos dos clipes preservados.');
+ }catch(e){say(e.message);}finally{translationBusy(false);}
+};
+$('restoreLyrics').onclick=()=>{if(recording||translating)return;let list=clips.filter(c=>c.originalLyrics);if(!list.length)return say('Não há letras traduzidas para restaurar.');pause();checkpoint();for(let c of list){c.text=c.originalLyrics.text;c.words=c.originalLyrics.words;delete c.originalLyrics;delete c.translationLanguage;}render();say('Letras originais restauradas.');};
