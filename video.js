@@ -389,10 +389,31 @@ const lrcWrap=document.createElement('div');lrcWrap.append(lrcFilter,lrcPicker,l
 let lrcRows=[],lrcChosen=null;
 const acousticText=document.createElement('textarea'),acousticButton=document.createElement('button'),acousticFill=document.createElement('button'),acousticLabel=document.createElement('p');
 acousticLabel.textContent='Alinhamento acústico experimental · use somente a letra exata do recorte. Uma frase por linha. Funciona melhor com vocais isolados.';
-acousticLabel.className='muted';acousticText.rows=6;acousticText.placeholder='Cole a letra exata cantada neste áudio';acousticFill.textContent='Preencher pelo trecho LRCLIB';acousticFill.className='wide';acousticButton.textContent='Sincronizar pela voz (automático)';acousticButton.className='wide primary';lrcWrap.append(acousticLabel,acousticText,acousticFill,acousticButton);
+acousticLabel.className='muted';acousticText.rows=6;acousticText.placeholder='Cole a letra exata cantada neste áudio';acousticFill.textContent='Preencher pelo trecho LRCLIB';acousticFill.className='wide';acousticButton.textContent='Alinhar trecho exato (sem Whisper)';acousticButton.className='wide primary';lrcWrap.append(acousticLabel,acousticText,acousticFill,acousticButton);
 acousticFill.textContent='Visualizar letra de referência';
 acousticFill.onclick=()=>{const x=selectedLrc();if(!x)return lrcStatus('Selecione a música encontrada.');acousticText.value=x.lyrics||parseLrc(x.synced||'').filter(r=>r.text).map(r=>r.text).join('\n');lrcStatus(acousticText.value?'Letra copiada para consulta. O sistema identifica o recorte antes de alinhar.':'Letra indisponível.');};
-acousticButton.onclick=()=>{ $('lrcApply').click(); };
+acousticButton.onclick=async()=>{
+ if(projectBusy||workBusy()||lrcAutomaticBusy||acousticButton.disabled)return;
+ const c=chosen(),a=c&&asset(c.asset),lines=acousticText.value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+ if(!c?.lane.startsWith('audio')||!a?.file||!lines.length)return lrcStatus('Selecione o áudio e cole somente a letra cantada no recorte.');
+ if(c.duration>90||lines.join(' ').split(/\s+/).length>Math.ceil(c.duration*7+3))return lrcStatus('Letra longa demais para este recorte. Retire as partes não cantadas.');
+ if(!confirm('Confirma que esta é exatamente a letra cantada no áudio, do início ao fim?'))return;
+ const before=JSON.stringify(c);lrcAutomaticBusy=true;acousticButton.disabled=true;$('lrcApply').disabled=true;pause();
+ try{
+ lrcStatus('Alinhando a letra diretamente com a voz, sem Whisper...');
+ const q=new URLSearchParams({start:String(c.in||0),duration:String(c.duration),lines:JSON.stringify(lines)});
+ const response=await fetch('/api/local-align?'+q,{method:'POST',headers:{'X-Verse-Local':'1','Content-Type':'application/octet-stream'},body:a.file,signal:AbortSignal.timeout(1030000)});
+ const data=await response.json();if(!response.ok)throw Error('Alinhador local: '+(data.error||response.status));
+ const words=data.lines?.flatMap(l=>l.words)||[];
+ if(!words.length||words.some((w,i)=>!Number.isFinite(w.start)||!Number.isFinite(w.end)||w.start<0||w.end<=w.start||w.end>c.duration+.03||(i&&w.start<words[i-1].start)))throw Error('Tempos acústicos inválidos.');
+ let groups=compactLrcLines(data.lines);
+ if(!groups.length)throw Error('Nenhuma frase válida.');
+ if(projectBusy||recording||!clips.includes(c)||JSON.stringify(c)!==before)throw Error('A faixa mudou durante a análise.');
+ pause();checkpoint();clips=clips.filter(t=>t.lyricSource!==c.id);
+ for(const l of groups){const t=addText(l.text,c.start+l.start,l.end-l.start);t.lyricSource=c.id;t.words=l.words.map(w=>({...w,start:w.start-l.start,end:w.end-l.start}));}
+ render();lrcStatus('Alinhamento local concluído. Confira a prévia; sem validação independente do Whisper.');
+ }catch(e){lrcStatus(e.message);}finally{lrcAutomaticBusy=false;acousticButton.disabled=false;$('lrcApply').disabled=false;}
+};
 
 const lrcNorm=s=>String(s).normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 function lrcRefreshPicker(){const q=lrcNorm(lrcFilter.value);lrcPicker.replaceChildren(new Option('Escolha a frase inicial (opcional)',''));lrcRows.forEach((row,i)=>{if(!q||lrcNorm(row.text).includes(q))lrcPicker.add(new Option(fmt(row.start)+' · '+row.text,String(i)));});if(lrcChosen!==null&&Array.from(lrcPicker.options).some(o=>o.value===String(lrcChosen)))lrcPicker.value=String(lrcChosen);}
@@ -421,7 +442,16 @@ $('lrcApply').onclick=async()=>{
  lrcStatus('2/4 · Reconhecendo os vocais com Groq...');
  const response=await webFetch('/api/observe-vocals',{body:f,headers:{'X-Verse-Language':$('lang').value}});
  const obs=await response.json();if(!response.ok)throw Error(obs.error);
- const match=findExcerpt(obs.words,reference);check();
+ let match,observed=obs.words;
+ try{match=findExcerpt(observed,reference);}catch(first){
+   lrcStatus('Poucas palavras reconhecidas. Tentando novamente com áudio acelerado para melhorar o reconhecimento...');
+   const {processAudio}=await import('./web.js');
+   const retry=await processAudio(f,['-af','atempo=1.25'],{mono:true,bitrate:'64k'});
+   const rr=await webFetch('/api/observe-vocals',{body:retry,headers:{'X-Verse-Language':$('lang').value}});
+   const alt=await rr.json();if(!rr.ok)throw Error(alt.error);
+   observed=alt.words.map(w=>({...w,start:w.start*1.25,end:w.end*1.25}));
+   try{match=findExcerpt(observed,reference);}catch{throw Error('Não foi possível identificar o recorte automaticamente ('+obs.words.length+' / '+observed.length+' palavras reconhecidas). Cole apenas a letra cantada no campo de referência e use Alinhar trecho exato.');}
+ }check();
  acousticText.value=match.text;lrcStatus('3/4 · Trecho identificado. Alinhando cada palavra pela voz...');
  if(match.text.split(/\s+/).length>Math.ceil(c.duration*8+4))throw Error('O trecho identificado contém palavras demais para a duração do áudio. Nenhuma letra alterada.');
  q.set('lines',JSON.stringify([match.text]));
@@ -430,7 +460,7 @@ $('lrcApply').onclick=async()=>{
  check();const words=data.lines?.flatMap(l=>l.words)||[];
  if(!words.length||words.some((w,i)=>!Number.isFinite(w.start)||!Number.isFinite(w.end)||w.start<0||w.end<=w.start||w.end>c.duration+.03||(i&&w.start<words[i-1].start)))throw Error('Tempos acústicos inválidos.');
  // Independent observations must agree with acoustic timestamps, including both ends.
- const errors=match.anchors.map(([i,j])=>Math.abs(obs.words[i].start-words[j-match.start]?.start));
+ const errors=match.anchors.map(([i,j])=>Math.abs(observed[i].start-words[j-match.start]?.start));
  const ordered=errors.slice().sort((a,b)=>a-b);
  if(errors.some(e=>!Number.isFinite(e))||errors[0]>.85||errors.at(-1)>.85||ordered[Math.floor(ordered.length/2)]>.45||ordered[Math.floor((ordered.length-1)*.9)]>1)throw Error('Os dois reconhecedores discordam dos tempos. Timeline anterior preservada.');
  lrcStatus('4/4 · Recuperando os cortes inteligentes...');
