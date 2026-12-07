@@ -9,6 +9,26 @@ import lyricsSearch from './netlify/functions/lyrics-search.mjs';
 function localLyrics(){
   return {name:'verse-local-lyrics',configureServer(server){
     let busy=false;
+    server.middlewares.use('/api/local-align',async(req,res)=>{
+      const fail=(status,error)=>{res.statusCode=status;res.setHeader('Content-Type','application/json');res.end(JSON.stringify({error}));};
+      if(req.method!=='POST'||!/^127\.0\.0\.1:\d+$/.test(req.headers.host||'')||req.headers.origin!=='http://'+req.headers.host||req.headers['x-verse-local']!=='1')return fail(403,'Solicitação local inválida.');
+      if(busy)return fail(429,'Outro processamento em andamento.');
+      busy=true;let dir;
+      try{
+        const q=new URL(req.url,'http://127.0.0.1').searchParams,start=Number(q.get('start')),duration=Number(q.get('duration'));
+        const lines=JSON.parse(q.get('lines')||'[]');
+        if(!Number.isFinite(start)||start<0||!Number.isFinite(duration)||duration<=0||duration>90||!Array.isArray(lines)||!lines.length||lines.some(x=>typeof x!=='string')||lines.join(' ').length>3000)throw Error('Use um recorte de até 90 segundos com letra correspondente.');
+        dir=await mkdtemp(join(tmpdir(),'verse-align-'));const input=join(dir,'input'),wav=join(dir,'audio.wav'),txt=join(dir,'lines.json');
+        const handle=await import('node:fs/promises').then(fs=>fs.open(input,'w'));let size=0;
+        try{for await(const chunk of req){size+=chunk.length;if(size>200*1024*1024)throw Error('Arquivo maior que 200 MB.');await handle.write(chunk);}}finally{await handle.close();}
+        await writeFile(txt,JSON.stringify(lines));
+        const run=(exe,args,timeout)=>new Promise((ok,no)=>{const p=spawn(exe,args,{windowsHide:true,stdio:['ignore','pipe','pipe']});let out='',err='';p.stdout.on('data',b=>out+=b);p.stderr.on('data',b=>err=(err+b).slice(-2500));const timer=setTimeout(()=>p.kill(),timeout);p.on('error',e=>{clearTimeout(timer);no(e)});p.on('close',code=>{clearTimeout(timer);code===0?ok(out):no(Error(err||'Tempo limite ou falha no alinhador.'));});});
+        await run(process.env.VERSE_FFMPEG||'ffmpeg',['-hide_banner','-loglevel','error','-nostdin','-ss',String(start),'-i',input,'-t',String(duration),'-vn','-ac','1','-ar','16000','-c:a','pcm_s16le','-y',wav],120000);
+        const python=resolve(process.cwd(),'.verse-align',process.platform==='win32'?'Scripts/python.exe':'bin/python');
+        const output=await run(python,[resolve(process.cwd(),'acoustic-align.py'),wav,txt],900000);
+        const result=JSON.parse(output);res.setHeader('Content-Type','application/json');res.end(JSON.stringify({lines:result}));
+      }catch(e){fail(500,e.code==='ENOENT'?'Instale o alinhador com INSTALAR-ALINHADOR.bat e confira o FFmpeg.':e.message);}finally{busy=false;if(dir)await rm(dir,{recursive:true,force:true}).catch(()=>{});}
+    });
     server.middlewares.use('/api/local-audio',async(req,res)=>{
       const fail=(status,error)=>{res.statusCode=status;res.setHeader('Content-Type','application/json');res.end(JSON.stringify({error}));};
       if(req.method!=='POST'||!/^127\.0\.0\.1:\d+$/.test(req.headers.host||'')||req.headers.origin!=='http://'+req.headers.host||req.headers['x-verse-local']!=='1')return fail(403,'Solicitacao local invalida.');
