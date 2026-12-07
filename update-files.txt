@@ -34,3 +34,7 @@ vite.config.js
 watermark.js
 web.js
 update-files.txt
+subtitle-engine.js
+subtitle-studio.js
+native-media.js
+studio-v2.css
