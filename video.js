@@ -435,7 +435,7 @@ $('lrcApply').onclick=async()=>{
  const flat=seg.lines.flatMap(l=>l.words||[]);
  if(flat.length!==words.length||flat.some((w,i)=>w.text!==words[i].text||w.start!==words[i].start||w.end!==words[i].end))throw Error('Segmentação alterou os tempos');
  lines=seg.lines;
- }catch{lines=[{words}];}
+ }catch{lines=[];}
  lines=makeTimedGroups(words,lines);
  if(!lines.length)throw Error('Nenhuma frase válida.');
  check();pause();checkpoint();clips=clips.filter(t=>t.lyricSource!==c.id);
