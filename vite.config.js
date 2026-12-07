@@ -53,4 +53,4 @@ function localLyrics(){
     });
   }};
 }
-export default defineConfig({plugins:[localLyrics()],server:{host:'127.0.0.1',port:5173},build:{rollupOptions:{input:{main:resolve(process.cwd(),'index.html'),legacy:resolve(process.cwd(),'lyrics.html'),video:resolve(process.cwd(),'video.html')}}}});
+export default defineConfig({plugins:[localLyrics()],optimizeDeps:{noDiscovery:true,include:[]},server:{host:'127.0.0.1',port:5173,watch:{ignored:['**/.verse-backup-*/**','**/.verse-installed','**/node_modules/**']}},build:{rollupOptions:{input:{main:resolve(process.cwd(),'index.html'),legacy:resolve(process.cwd(),'lyrics.html'),video:resolve(process.cwd(),'video.html')}}}});
