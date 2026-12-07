@@ -1,3 +1,4 @@
+import {findExcerpt} from './excerpt-match.js';
 import {parseLrc,lrcTimeline} from './lrc-sync.js';
 import {listProjects,saveProject,openProject,deleteProject} from './projects.js';
 import {retimeLyrics} from './lyric-retime.js';
@@ -377,6 +378,7 @@ function compactLrcLines(lines){
  for(const w of l.words||[]){const previous=group.at(-1),text=group.map(x=>x.text).join(' ');if(previous&&(w.start-previous.end>.42||/[.!?;]$/.test(previous.text)||((text.length+w.text.length>48||group.length>=9)&&!(/^[A-Z]{2,}$/.test(previous.text)&&/^[A-Z]{2,}$/.test(w.text)))))flush();group.push(w);}flush();}
  return result;
 }
+let lrcAutomaticBusy=false;
 let lrcResults=[];
 const lrcStatus=message=>$('lrcStatus').textContent=message;
 $('lrcSearch').onclick=async()=>{const q=$('lrcQuery').value.trim();if(!q)return lrcStatus('Informe o nome da música e artista.');const b=$('lrcSearch');b.disabled=true;try{lrcStatus('Buscando no LRCLIB…');const r=await fetch('/.netlify/functions/lyrics-search',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:q}),signal:AbortSignal.timeout(16000)});const data=await r.json();if(!r.ok)throw Error(data.error||'Falha na busca.');lrcResults=data.results||[];$('lrcResults').replaceChildren(new Option('Selecione a versão',''));lrcResults.forEach((x,i)=>$('lrcResults').add(new Option(`${x.title} — ${x.artist} (${Math.round(x.duration||0)}s${x.synced?' · sincronizada':''})`,String(i))));if(lrcResults.length)$('lrcResults').value='0';lrcResetPicker();lrcStatus(lrcResults.length?`${lrcResults.length} resultado(s). Confira a versão.`:'Nenhuma letra encontrada.');}catch(e){lrcStatus(e.message);}finally{b.disabled=false;}};
@@ -388,7 +390,8 @@ let lrcRows=[],lrcChosen=null;
 const acousticText=document.createElement('textarea'),acousticButton=document.createElement('button'),acousticFill=document.createElement('button'),acousticLabel=document.createElement('p');
 acousticLabel.textContent='Alinhamento acústico experimental · use somente a letra exata do recorte. Uma frase por linha. Funciona melhor com vocais isolados.';
 acousticLabel.className='muted';acousticText.rows=6;acousticText.placeholder='Cole a letra exata cantada neste áudio';acousticFill.textContent='Preencher pelo trecho LRCLIB';acousticFill.className='wide';acousticButton.textContent='Sincronizar pela voz (local)';acousticButton.className='wide primary';lrcWrap.append(acousticLabel,acousticText,acousticFill,acousticButton);
-acousticFill.onclick=()=>{try{const x=selectedLrc(),c=chosen();if(!x)throw Error('Selecione a música encontrada.');if(!x.synced){acousticText.value=x.lyrics||'';if(!acousticText.value)throw Error('Letra indisponível.');lrcStatus('Letra completa preenchida. Recorte apenas as frases cantadas no áudio.');return;}if(!c?.lane.startsWith('audio'))throw Error('Selecione a faixa de áudio.');lrcAdjustOrigin();const origin=Number($('lrcOrigin').value),speed=Number($('lrcSpeed').value);const rows=parseLrc(x.synced).filter(r=>r.text&&r.start>=origin-.05&&r.start<origin+c.duration*speed);if(!rows.length)throw Error('Nenhuma frase nesse intervalo. Escolha a frase inicial ou cole a letra manualmente.');acousticText.value=rows.map(r=>r.text).join('\n');lrcStatus(rows.length+' frases preenchidas. Confira se correspondem ao áudio.');}catch(e){lrcStatus(e.message);}};
+acousticFill.textContent='Copiar letra completa do LRCLIB';
+acousticFill.onclick=()=>{const x=selectedLrc();if(!x)return lrcStatus('Selecione a música encontrada.');acousticText.value=x.lyrics||parseLrc(x.synced||'').filter(r=>r.text).map(r=>r.text).join('\n');lrcStatus(acousticText.value?'Letra copiada. Para identificação automática, use o botão abaixo.':'Letra indisponível.');};
 acousticButton.onclick=async()=>{if(projectBusy||workBusy()||acousticButton.disabled)return;const c=chosen(),a=c&&asset(c.asset),lines=acousticText.value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);if(!c?.lane.startsWith('audio')||!a?.file||!lines.length)return lrcStatus('Selecione o áudio e informe a letra exata.');if(c.duration>90)return lrcStatus('Use recortes de até 90 segundos.');if(clips.some(t=>t.lyricSource===c.id)&&!confirm('Substituir letras vinculadas após alinhar?'))return;const before=JSON.stringify(c);acousticButton.disabled=true;$('lrcApply').disabled=true;pause();try{lrcStatus('Analisando a voz localmente. No primeiro uso, o modelo será baixado.');const q=new URLSearchParams({start:String(c.in||0),duration:String(c.duration),lines:JSON.stringify(lines)});const response=await fetch('/api/local-align?'+q,{method:'POST',headers:{'X-Verse-Local':'1','Content-Type':'application/octet-stream'},body:a.file,signal:AbortSignal.timeout(1030000)});const data=await response.json();if(!response.ok)throw Error(data.error||'Alinhamento falhou.');if(projectBusy||recording||!clips.includes(c)||JSON.stringify(c)!==before)throw Error('A faixa mudou durante a análise. Tente novamente.');if(!Array.isArray(data.lines)||!data.lines.length||data.lines.some(l=>!Number.isFinite(l.start)||!Number.isFinite(l.end)||l.start<0||l.end>c.duration+.05||l.end<=l.start||!Array.isArray(l.words)))throw Error('Resultado acústico inválido.');pause();checkpoint();clips=clips.filter(t=>t.lyricSource!==c.id);for(const l of compactLrcLines(data.lines)){const t=addText(l.text,c.start+l.start,l.end-l.start);t.lyricSource=c.id;t.words=l.words.map(w=>({text:w.text,start:w.start-l.start,end:w.end-l.start}));}render();lrcStatus('Alinhamento acústico concluído. Confira a prévia.');}catch(e){lrcStatus(e.message);}finally{acousticButton.disabled=false;$('lrcApply').disabled=false;}};
 
 const lrcNorm=s=>String(s).normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
@@ -398,7 +401,45 @@ function lrcAdjustOrigin(){if(lrcChosen===null)return;const speed=Number($('lrcS
 lrcFilter.oninput=lrcRefreshPicker;lrcPicker.onchange=()=>{lrcChosen=lrcPicker.value===''?null:Number(lrcPicker.value);lrcAdjustOrigin();};lrcAnchor.oninput=lrcAdjustOrigin;$('lrcSpeed').oninput=lrcAdjustOrigin;$('lrcOrigin').oninput=()=>{lrcChosen=null;lrcPicker.value='';};$('lrcResults').onchange=lrcResetPicker;
 
 $('lrcCopy').onclick=()=>{const x=selectedLrc();if(!x)return lrcStatus('Escolha uma música.');$('referenceLyrics').value=x.lyrics||'';lrcStatus('Letra copiada. Recorte apenas o trecho usado antes de corrigir.');};
-$('lrcApply').onclick=()=>{if(projectBusy||workBusy())return lrcStatus('Aguarde a operação atual.');const x=selectedLrc(),c=chosen();if(!x?.synced)return lrcStatus('Escolha uma versão com letra sincronizada.');if(!c||!c.lane.startsWith('audio'))return lrcStatus('Selecione a faixa de áudio na timeline.');try{lrcAdjustOrigin();if(lrcChosen!==null&&lrcRows[lrcChosen].start-Number(lrcAnchor.value)*Number($('lrcSpeed').value)<0)throw Error('Confira o tempo da frase no áudio.');const lines=lrcTimeline(x.synced,{origin:Number($('lrcOrigin').value),speed:Number($('lrcSpeed').value),duration:c.duration,songDuration:x.duration||Infinity});if(!lines.length)throw Error('Nenhuma letra nesse intervalo. Confira o início.');const old=clips.filter(t=>t.lyricSource===c.id);if(old.length&&!confirm('Substituir as letras desta faixa? Você pode desfazer.'))return;pause();checkpoint();clips=clips.filter(t=>t.lyricSource!==c.id);for(const l of compactLrcLines(lines)){const t=addText(l.text,c.start+l.start,l.end-l.start);t.lyricSource=c.id;t.words=l.words.map(w=>({...w,start:w.start-l.start,end:w.end-l.start}));}render();lrcStatus(`${lines.length} frases criadas sem Groq. Confira a prévia; tempos por palavra estimados.`);}catch(e){lrcStatus(e.message);}};
+$('lrcApply').textContent='Identificar recorte e sincronizar automaticamente';
+$('lrcApply').onclick=async()=>{
+ if(projectBusy||workBusy()||lrcAutomaticBusy||acousticButton.disabled)return;
+ const x=selectedLrc(),c=chosen(),a=c&&asset(c.asset);
+ if(!x||!c?.lane.startsWith('audio')||!a?.file)return lrcStatus('Selecione a música encontrada e o áudio na timeline.');
+ if(c.duration>90)return lrcStatus('Modo automático: use recortes de até 90 segundos.');
+ const reference=x.lyrics||parseLrc(x.synced||'').filter(r=>r.text).map(r=>r.text).join(' ');
+ if(!reference.trim())return lrcStatus('Letra indisponível.');
+ if(clips.some(t=>t.lyricSource===c.id)&&!confirm('Substituir as letras vinculadas somente após validar o novo alinhamento?'))return;
+ const before=JSON.stringify(c),check=()=>{if(projectBusy||recording||!clips.includes(c)||JSON.stringify(c)!==before)throw Error('A faixa mudou durante a análise.');};
+ lrcAutomaticBusy=true;$('lrcApply').disabled=true;acousticButton.disabled=true;pause();
+ try{
+ lrcStatus('1/4 · Preparando o áudio real...');
+ const q=new URLSearchParams({start:String(c.in||0),duration:String(c.duration)});
+ const audio=await fetch('/api/local-audio?'+q,{method:'POST',headers:{'X-Verse-Local':'1','Content-Type':'application/octet-stream'},body:a.file,signal:AbortSignal.timeout(150000)});
+ if(!audio.ok)throw Error('FFmpeg local não conseguiu preparar o recorte.');
+ const f=new File([await audio.blob()],'verse.mp3',{type:'audio/mpeg'});
+ lrcStatus('2/4 · Reconhecendo os vocais com Groq...');
+ const response=await webFetch('/api/observe-vocals',{body:f,headers:{'X-Verse-Language':$('lang').value}});
+ const obs=await response.json();if(!response.ok)throw Error(obs.error);
+ const match=findExcerpt(obs.words,reference);check();
+ acousticText.value=match.text;lrcStatus('3/4 · Trecho identificado. Alinhando cada palavra pela voz...');
+ q.set('lines',JSON.stringify([match.text]));
+ const ar=await fetch('/api/local-align?'+q,{method:'POST',headers:{'X-Verse-Local':'1','Content-Type':'application/octet-stream'},body:a.file,signal:AbortSignal.timeout(1030000)});
+ const data=await ar.json();if(!ar.ok)throw Error(data.error||'Alinhamento falhou.');
+ check();const words=data.lines?.flatMap(l=>l.words)||[];
+ if(!words.length||words.some((w,i)=>!Number.isFinite(w.start)||!Number.isFinite(w.end)||w.start<0||w.end<=w.start||w.end>c.duration+.03||(i&&w.start<words[i-1].start)))throw Error('Tempos acústicos inválidos.');
+ // Independent observations must agree with acoustic timestamps, including both ends.
+ const errors=match.anchors.map(([i,j])=>Math.abs(obs.words[i].start-words[j-match.start]?.start));
+ const ordered=errors.slice().sort((a,b)=>a-b);
+ if(errors.some(e=>!Number.isFinite(e))||errors[0]>.85||errors.at(-1)>.85||ordered[Math.floor(ordered.length/2)]>.45||ordered[Math.floor((ordered.length-1)*.9)]>1)throw Error('Os dois reconhecedores discordam dos tempos. Timeline anterior preservada.');
+ lrcStatus('4/4 · Recuperando os cortes inteligentes...');
+ const sr=await webFetch('/api/segment-timed',{body:JSON.stringify({words})}),seg=await sr.json();if(!sr.ok)throw Error(seg.error);
+ const lines=seg.lines;if(!lines?.length)throw Error('Segmentação vazia.');
+ check();pause();checkpoint();clips=clips.filter(t=>t.lyricSource!==c.id);
+ for(const l of lines){const t=addText(l.text,c.start+l.start,l.end-l.start);t.lyricSource=c.id;t.words=l.words.map(w=>({...w,start:w.start-l.start,end:w.end-l.start}));}
+ render();lrcStatus('Sincronização concluída com validação cruzada. Confira a prévia.');
+ }catch(e){lrcStatus(e.message);}finally{lrcAutomaticBusy=false;$('lrcApply').disabled=false;acousticButton.disabled=false;}
+};
 
 design.sync();
 render();
