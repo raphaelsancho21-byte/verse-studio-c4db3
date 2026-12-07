@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-title VERSE Studio V49.1 RC - Local
+title VERSE Studio V49.2 RC - Local
 where node >nul 2>&1
 if errorlevel 1 (
  echo Node.js 22 LTS ou superior e necessario.
