@@ -1,4 +1,5 @@
 import {locateAcousticExcerpt} from './acoustic-excerpt.js';
+import {validatedWords,makeTimedGroups} from './sync-validation.js';
 import {parseLrc} from './lrc-sync.js';
 import {listProjects,saveProject,openProject,deleteProject} from './projects.js';
 import {retimeLyrics} from './lyric-retime.js';
@@ -382,7 +383,7 @@ let lrcAutomaticBusy=false,lrcResults=[];
 const lrcStatus=message=>{$('lrcStatus').textContent=message;say(message);};
 const selectedLrc=()=>$('lrcResults').value===''?null:lrcResults[Number($('lrcResults').value)];
 const acousticText=document.createElement('textarea');
-acousticText.rows=5;acousticText.placeholder='Letra de referência (opcional: cole a letra aqui)';
+acousticText.rows=5;acousticText.id='acousticReference';acousticText.setAttribute('aria-label','Letra de referência');acousticText.placeholder='Letra da música · você também pode colar aqui';
 $('lrcOrigin').closest('label').before(acousticText);
 $('lrcOrigin').closest('label').hidden=true;$('lrcSpeed').closest('label').hidden=true;
 $('lrcCopy').textContent='Visualizar / editar letra de referência';
@@ -403,6 +404,9 @@ $('lrcSearch').onclick=async()=>{
 };
 $('lrcCopy').onclick=()=>{acousticText.value=referenceFor(selectedLrc())||acousticText.value;acousticText.focus();};
 $('lrcApply').textContent='Sincronizar pela voz';
+const localCheck=$('localAlignCheck'),localState=$('localAlignState');
+async function checkLocalAlign(){localCheck.disabled=true;localState.textContent='Verificando instalação…';try{const r=await fetch('/api/local-align-status');const d=await r.json();localState.textContent=d.ready?'Alinhador e FFmpeg disponíveis.':d.error||'Instalação incompleta.';localState.dataset.state=d.ready?'ready':'error';return d.ready;}catch{localState.textContent='Servidor local indisponível.';localState.dataset.state='error';return false;}finally{localCheck.disabled=false;}}
+localCheck.onclick=checkLocalAlign;
 $('lrcApply').onclick=async()=>{
  if(projectBusy||workBusy()||lrcAutomaticBusy)return;
  const eligible=clips.filter(t=>['audio','video'].includes(asset(t.asset)?.kind));
@@ -415,13 +419,14 @@ $('lrcApply').onclick=async()=>{
  const before=JSON.stringify(c),check=()=>{if(projectBusy||recording||!clips.includes(c)||JSON.stringify(c)!==before)throw Error('O clipe mudou durante a análise. Nenhuma letra substituída.');};
  lrcAutomaticBusy=true;$('lrcApply').disabled=true;$('lrcSearch').disabled=true;$('lrcResults').disabled=true;pause();
  try{
+ if(!await checkLocalAlign())throw Error(localState.textContent);check();
  lrcStatus('1/3 · Analisando os sons da voz no áudio local. O primeiro uso pode baixar o modelo.');
  const q=new URLSearchParams({start:String(c.in||0),duration:String(c.duration),mode:'emissions'});
  const ar=await fetch('/api/local-align?'+q,{method:'POST',headers:{'X-Verse-Local':'1','Content-Type':'application/octet-stream'},body:a.file,signal:AbortSignal.timeout(1030000)});
  const data=await ar.json();if(!ar.ok)throw Error('Alinhador local: '+(data.error||'HTTP '+ar.status));
  check();lrcStatus('2/3 · Localizando o trecho cantado na letra de referência...');
- const match=locateAcousticExcerpt(reference,data),words=match.words;
- if(!words.length||words.some((w,i)=>!Number.isFinite(w.start)||!Number.isFinite(w.end)||w.start<0||w.end<=w.start||w.end>c.duration+.05||(i&&w.start<words[i-1].end-.001)))throw Error('Tempos acústicos inválidos.');
+ const match=locateAcousticExcerpt(reference,data),words=validatedWords(match.words,c.duration);
+ 
  lrcStatus('3/3 · Organizando as frases sem alterar os tempos...');
  let lines;
  try{
@@ -431,7 +436,7 @@ $('lrcApply').onclick=async()=>{
  if(flat.length!==words.length||flat.some((w,i)=>w.text!==words[i].text||w.start!==words[i].start||w.end!==words[i].end))throw Error('Segmentação alterou os tempos');
  lines=seg.lines;
  }catch{lines=[{words}];}
- lines=compactLrcLines(lines);
+ lines=makeTimedGroups(words,lines);
  if(!lines.length)throw Error('Nenhuma frase válida.');
  check();pause();checkpoint();clips=clips.filter(t=>t.lyricSource!==c.id);
  for(const l of lines){const t=addText(l.text,c.start+l.start,l.end-l.start);t.lyricSource=c.id;t.words=l.words.map(w=>({...w,start:w.start-l.start,end:w.end-l.start}));}
