@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>VERSE Studio V49.3 RC — Editor de vídeo e letras</title>
+<title>VERSE Studio V50 RC — Editor de vídeo e letras</title>
 <link rel="stylesheet" href="/video.css">
 <link rel="stylesheet" href="/midnight.css">
 </head>
@@ -11,7 +11,7 @@
 <header>
 <div class="brand">
 <span class="brandMark">V</span>
-<div>Verse <small>Studio · V49.3 RC</small>
+<div>Verse <small>Studio · V50 RC</small>
 </div>
 </div>
 <div class="project">
@@ -173,18 +173,11 @@
 <div class="assistantIntro"><span class="eyebrow">VERSE / Lyrics Studio</span>
 <h2>Letras sincronizadas</h2>
 </div>
-<section class="sync-panel"><span class="sync-eyebrow">01 / LETRAS</span><h3>Sincronizar pela voz</h3><p class="muted">Encontre a música, confira a letra e sincronize o clipe selecionado. O áudio determina os tempos; o LRCLIB fornece apenas a referência.</p><label>Música / artista<input id="lrcQuery" placeholder="Nome da música e artista"></label><button id="lrcSearch" class="wide">Buscar no LRCLIB</button><select id="lrcResults" aria-label="Versão da música"><option value="">Nenhuma música selecionada</option></select><button id="lrcCopy" class="wide">Visualizar / editar letra</button><label hidden>Início<input id="lrcOrigin" type="number" value="0"></label><label hidden>Velocidade<input id="lrcSpeed" type="number" value="1"></label><button id="lrcApply" class="wide primary">Sincronizar pela voz</button><button id="cancelAlign" class="wide" hidden>Cancelar sincronização</button><p id="lrcStatus" class="muted" role="status" aria-live="polite">Selecione uma mídia na timeline.</p><div class="local-health"><button id="localAlignCheck" class="wide">Verificar instalação local</button><p id="localAlignState" class="muted" role="status">Python, FFmpeg e modelo acústico.</p></div></section>
+<section class="sync-panel"><span class="sync-eyebrow">01 / LETRAS</span><h3>Referência da música</h3><p class="muted">Opcional: informe título e artista ou cole a letra. A IA busca e confere a referência automaticamente.</p><label>Música / artista<input id="lrcQuery" placeholder="Nome da música e artista"></label><button id="lrcSearch" class="wide">Buscar no LRCLIB</button><select id="lrcResults" aria-label="Versão da música"><option value="">Nenhuma música selecionada</option></select><button id="lrcCopy" class="wide">Visualizar / editar letra</button><label hidden>Início<input id="lrcOrigin" type="number" value="0"></label><label hidden>Velocidade<input id="lrcSpeed" type="number" value="1"></label><p id="lrcStatus" class="muted" role="status" aria-live="polite">A busca manual é opcional.</p></section>
 <div class="aiCard">
 <h3>Reconhecer sua música</h3>
 <p>Use a faixa da timeline para gerar trechos com tempo por palavra.</p>
-<label>Modo de reconhecimento<select id="recognitionMode">
-<option value="smart" selected>Inteligente — pesquisa + reanálise de voz</option>
-<option value="fast">Rápido — Whisper Turbo</option>
-<option value="normal">Alta precisão — Whisper Large V3</option>
-<option value="musical">Musical avançado — duas análises</option>
-<option value="voices">Duetos e múltiplas vozes — 3 análises</option>
-</select>
-</label>
+<p class="muted">Motor musical V50 · reconhecimento e alinhamento na nuvem, sem Python.</p>
 <label>Comprimento das frases<select id="phraseMode"><option value="full">Segmentação semântica universal (IA)</option><option value="short">Trechos curtos (V23)</option></select></label>
 <button id="lyrics" class="wide primary">Gerar letras com IA</button>
 <button id="reviseLyrics" class="wide">Revisar ortografia</button>
@@ -227,7 +220,7 @@
 </label>
 <label>Chave Groq<input id="apiKey" type="password" autocomplete="off" placeholder="Sua chave pessoal">
 </label>
-<button id="saveKey" class="wide">Salvar chave</button>
+<button id="saveKey" class="wide">Salvar chave</button><details class="sync-advanced"><summary>Integrações de áudio (opcionais)</summary><p class="muted">Ao salvar chaves, você habilita o envio do áudio para esses serviços durante a geração. Podem consumir créditos ou gerar cobranças no seu plano.</p><label>AudD · identificação musical<input id="auddKey" type="password" autocomplete="off" placeholder="Token AudD"></label><label>ElevenLabs · Scribe e alinhamento<input id="elevenKey" type="password" autocomplete="off" placeholder="Chave ElevenLabs"></label><button id="saveCloudKeys" class="wide">Salvar integrações</button><button id="clearCloudKeys" class="wide">Desativar integrações opcionais</button><p id="cloudKeyStatus" class="muted"></p></details>
 </div>
 <div class="aiCard" style="margin-top:12px">
 <h3>Traduzir letras</h3>
