@@ -203,6 +203,12 @@ export async function webFetch(path,options={}){
     let body=typeof options.body==='string'?JSON.parse(options.body):options.body;
     if(path==='/api/settings'){if(body?.clear)localStorage.removeItem(keyName);else if(body?.groq?.trim())localStorage.setItem(keyName,body.groq.trim());return json({groq:!!getKey()});}
     if(path==='/api/test'){await groq('models');return json({ok:true});}
+    if(path==='/api/observe-vocals'){
+      const form=new FormData();form.append('file',body);form.append('model','whisper-large-v3');form.append('response_format','verbose_json');form.append('temperature','0');form.append('timestamp_granularities[]','word');form.append('timestamp_granularities[]','segment');
+      const lang=options.headers?.['X-Verse-Language'];if(lang)form.append('language',lang);
+      const j=await groq('audio/transcriptions',form);if(!j.words?.length)throw Error('Nenhum timestamp por palavra detectado.');return json({words:extract(j)});
+    }
+    if(path==='/api/segment-timed')return json({lines:await phraseGroups(body.words)});
     if(path==='/api/transcribe')return json(await transcribe(body,options.headers['X-Verse-Language'],options.headers['X-Verse-Mode'],options.headers['X-Verse-Prepared']==='1',options.headers['X-Verse-Phrases']==='full',options.onStage));
     if(path==='/api/translate-lyrics')return json(await translateLyrics(body));
     if(path==='/api/reference-revise'){const result=alignReference(body.words,body.reference);return json({...result,lines:await phraseGroups(result.words)});}
