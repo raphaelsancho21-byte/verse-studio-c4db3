@@ -4,7 +4,11 @@ try:
 except ImportError:
  sys.exit("Instale o alinhador usando INSTALAR-ALINHADOR.bat")
 def main():
- torch.set_num_threads(min(4,os.cpu_count() or 2))
+ torch.set_num_threads(min(2,os.cpu_count() or 2))
+ # No implicit downloads during editing. The installer prepares the cache.
+ def no_download(*args,**kwargs):
+  raise RuntimeError('Modelo ausente no cache. Execute INSTALAR-ALINHADOR.bat.')
+ torch.hub.download_url_to_file=no_download
  with open(sys.argv[2],encoding="utf-8") as f: lines=json.load(f)
  words=[w for line in lines for w in line.split()]
  normalized=[re.sub(r"[^a-z']","",unicodedata.normalize("NFKD",w.lower())) for w in words]
