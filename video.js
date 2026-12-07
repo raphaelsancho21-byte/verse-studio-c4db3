@@ -417,3 +417,7 @@ refreshCloudKeys();
 design.sync();
 render();
 // Project library opens on demand; do not scan saved compositions at startup.
+
+// Load YouTube studio only on demand; leave the ordinary editor lightweight.
+let ytLoaded=false;
+$('openYouTube').onclick=async()=>{if(recording||projectBusy||workBusy())return say('Aguarde a operação atual.');if(ytLoaded)return;const btn=$('openYouTube');btn.disabled=true;try{const {setupYouTube}=await import('./youtube-studio.js');setupYouTube({pause,say,addLines:(lines,info)=>{if(recording||projectBusy||workBusy())throw Error('Aguarde a operação atual.');pause();checkpoint();const start=time;for(const l of lines){const t=addText(l.text,start+l.start,l.end-l.start);delete t.words;t.youtubeReference=info.title;}render();}});ytLoaded=true;btn.disabled=false;btn.click();}catch(e){say(e.message);}finally{btn.disabled=false;}};
