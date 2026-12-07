@@ -20,14 +20,14 @@ export function setupSubtitleStudio({getMedia,commit,seek,pause,say,busy,setBusy
  function compare(reference){
   if(!rows.length)return status('Importe o SRT primeiro.');
   const match=alignSubtitle(rows,reference);
-  if(!match){status('Não encontrei correspondência confiável. Confira a música ou cole a letra correta.');return false;}
-  if(match.ambiguous){status('Há trechos parecidos na referência. Nenhuma correção automática aplicada.');return false;}
+  if(!match){draft=rows.map(r=>({...r}));update();status('Não encontrei correspondência confiável. Confira a música ou cole a letra correta.');return false;}
+  if(match.ambiguous){draft=rows.map(r=>({...r}));update();status('Há trechos parecidos na referência. Nenhuma correção automática aplicada.');return false;}
   referenceMatch=match;draft=match.rows.map(x=>({...x}));update();
   status('Correspondência textual: '+Math.round(match.coverage*100)+'% · '+match.changed+' trechos corrigidos. Confira as alterações antes de aplicar.');return true;
  }
  $('subFile').onchange=async e=>{
   const f=e.target.files[0];e.target.value='';if(!f||busy())return;
-  const g=++generation;try{if(f.size>2000000)throw Error('Arquivo maior que 2 MB.');const next=parseSubtitle(await f.text());if(g!==generation)return;rows=next;draft=rows.map(x=>({...x}));fileName=f.name;referenceMatch=null;results=[];$('subResults').replaceChildren(new Option('Nenhuma referência selecionada',''));$('subReference').value='';let name='';try{name=cleanFilename(getMedia().name);}catch{}$('subQuery').value=name||cleanFilename(f.name);update();status('Legenda importada. Busque uma referência ou aplique os tempos originais.');}catch(err){status(err.message);}
+  const g=++generation;try{if(f.size>2000000)throw Error('Arquivo maior que 2 MB.');const next=parseSubtitle(await f.text());if(g!==generation)return;rows=next;draft=rows.map(x=>({...x}));fileName=f.name;referenceMatch=null;results=[];$('subResults').replaceChildren(new Option('Nenhuma referência selecionada',''));$('subReference').value='';let name='';try{name=cleanFilename(getMedia().name);}catch{}$('subQuery').value=name||cleanFilename(f.name);update();status('Legenda importada. Busque uma referência ou aplique os tempos originais.');if(name&&name.length>=3&&!/^\d+$/.test(name))$('subSearch').click();}catch(err){status(err.message);}
  };
  $('subSearch').onclick=async()=>{
   if(busy()||!rows.length)return;const q=$('subQuery').value.trim();if(!q)return status('Informe título/artista. O LRCLIB não pesquisa trechos cantados.');
