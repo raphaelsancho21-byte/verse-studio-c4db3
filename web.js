@@ -1,4 +1,4 @@
-import {filenameQuery,bestReference,recoveryWindows,mergeWindowWords} from './smart-lyrics.js';
+import {filenameQuery,bestReference,recoveryWindows,restoreRepeatedWindow} from './smart-lyrics.js';
 import {mergeVoices} from './multi-voice.js';
 import {alignReference} from './reference-align.js';
 import { faithfulPrompt, gaps, insertGapWords, credibleRecovery } from './repetition-recovery.js';
@@ -175,7 +175,7 @@ async function transcribe(file,lang,mode,prepared=false,full=false,onStage=()=>{
         if(!r.ok||!r.headers.get('content-type')?.includes('audio/mpeg'))throw Error('Recorte nativo indisponível');
         const clip=new File([await r.blob()],'window.mp3',{type:'audio/mpeg'});
         const result=await pass(clip,prompt),extra=credibleRecovery(result,extract(result)).map(w=>({...w,start:w.start+start,end:w.end+start}));
-        words=mergeWindowWords(words,extra,duration);
+        words=restoreRepeatedWindow(words,extra,duration);
       }catch(e){warnings.push('Reanálise parcial: '+e.message);break;}
     }
     if(!words.length)throw Error('Nenhuma voz reconhecida. Informe o título da música ou tente uma faixa com vocais mais claros.');
