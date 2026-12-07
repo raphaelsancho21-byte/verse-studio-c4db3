@@ -124,7 +124,9 @@ async function audioDuration(file){
 async function cloudTranscribe(input,lang,context,onStage){
  const audd=localStorage.getItem('verse.audd.key')||'',eleven=localStorage.getItem('verse.eleven.key')||'';
  if(!getKey()&&!eleven)throw Error('Configure sua chave Groq ou ElevenLabs nas integrações.');
- const duration=await audioDuration(input);
+ const decodedDuration=await audioDuration(input);
+ if(Number.isFinite(context.duration)&&decodedDuration>context.duration+.25)throw Error('O áudio preparado excede o recorte selecionado. Nenhuma letra foi alterada.');
+ const duration=Math.min(decodedDuration,Number.isFinite(context.duration)?context.duration:decodedDuration);
  const recut=async(file,start,len,filter='')=>{
   const r=await fetch('/api/local-audio?'+new URLSearchParams({start:String(start),duration:String(len),filter}),{method:'POST',headers:{'X-Verse-Local':'1','Content-Type':'application/octet-stream'},body:file,signal:AbortSignal.timeout(125000)});
   if(!r.ok||!r.headers.get('content-type')?.includes('audio/mpeg'))throw Error('FFmpeg nativo não conseguiu preparar o trecho.');
