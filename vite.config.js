@@ -9,6 +9,16 @@ import lyricsSearch from './netlify/functions/lyrics-search.mjs';
 function localLyrics(){
   return {name:'verse-local-lyrics',configureServer(server){
     let busy=false;
+    server.middlewares.use('/api/local-align-status',async(req,res)=>{
+      res.setHeader('Content-Type','application/json');
+      if(req.method!=='GET'||!/^127\.0\.0\.1:\d+$/.test(req.headers.host||'')){res.statusCode=403;res.end(JSON.stringify({ready:false,error:'Solicitação local inválida.'}));return;}
+      const python=resolve(process.cwd(),'.verse-align',process.platform==='win32'?'Scripts/python.exe':'bin/python');
+      const probe=(exe,args)=>new Promise((ok,no)=>{const p=spawn(exe,args,{windowsHide:true,stdio:'ignore'});let timer=setTimeout(()=>{p.kill();no(Error('Tempo limite'));},25000);p.on('error',e=>{clearTimeout(timer);no(e);});p.on('close',code=>{clearTimeout(timer);code===0?ok():no(Error('Processo falhou'));});});
+      try{await probe(process.env.VERSE_FFMPEG||'ffmpeg',['-version']);}catch{res.end(JSON.stringify({ready:false,error:'FFmpeg não encontrado. Coloque ffmpeg.exe ao lado do BAT ou instale no PATH.'}));return;}
+      try{await probe(python,['-c','import torch,torchaudio; assert hasattr(torchaudio.pipelines,"MMS_FA")']);}catch{res.end(JSON.stringify({ready:false,error:'Python ou bibliotecas do alinhador ausentes. Execute INSTALAR-ALINHADOR.bat.'}));return;}
+      res.end(JSON.stringify({ready:true}));
+    });
+
     server.middlewares.use('/api/local-align',async(req,res)=>{
       const fail=(status,error)=>{res.statusCode=status;res.setHeader('Content-Type','application/json');res.end(JSON.stringify({error}));};
       if(req.method!=='POST'||!/^127\.0\.0\.1:\d+$/.test(req.headers.host||'')||req.headers.origin!=='http://'+req.headers.host||req.headers['x-verse-local']!=='1')return fail(403,'Solicitação local inválida.');
