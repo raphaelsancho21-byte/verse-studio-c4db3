@@ -168,7 +168,7 @@ $('lyrics').onclick=async()=>{
  let a=asset(c?.asset);if(recording||!a||a.kind==='image')return say('Adicione áudio ou vídeo à timeline.');
  let b=$('lyrics');if(b.disabled)return;b.disabled=true;pause();
  const original={id:c.id,asset:c.asset,start:c.start,in:c.in,duration:c.duration},lang=$('lang').value,mode=$('recognitionMode').value,phrases=$('phraseMode').value;
- const key=JSON.stringify([a.id,c.in,c.duration,lang,mode,phrases]);
+ const songQuery=$('lrcQuery').value.trim();const key=JSON.stringify([a.id,c.in,c.duration,lang,mode,phrases,songQuery]);
  try{
  let j=transcriptionCache.get(key);
  if(j){progress(3,'Usando transcrição em cache…');}
@@ -178,13 +178,13 @@ $('lyrics').onclick=async()=>{
  try{let r=await fetch('/api/local-audio?'+new URLSearchParams({start:String(c.in),duration:String(c.duration),channel:mode==='voices'?'stereo':'mono'}),{method:'POST',headers:{'X-Verse-Local':'1','Content-Type':'application/octet-stream'},body:a.file,signal:AbortSignal.timeout(135000)});if(!r.ok||!r.headers.get('content-type')?.includes('audio/mpeg')){let detail='FFmpeg local indisponível';try{detail=(await r.json()).error||detail}catch{}const e=Error(detail);e.nativeStatus=r.status;throw e;}f=new File([await r.blob()],'verse.mp3',{type:'audio/mpeg'});}
  catch(e){if(e.nativeStatus&&e.nativeStatus!==503&&e.nativeStatus!==404)throw e;progress(1,'FFmpeg local: '+e.message+'; usando versão do navegador…');const {processAudio}=await import('./web.js');f=await processAudio(a.file,['-ss',String(c.in),'-t',String(c.duration)],{mono:mode!=='voices',stereo:mode==='voices',bitrate:mode==='voices'?'128k':'64k'});}
  progress(2,'Enviando áudio e aguardando reconhecimento Groq…');
- let r=await webFetch('/api/transcribe',{body:f,onStage:message=>progress(2,message),headers:{'X-Verse-Language':lang,'X-Verse-Mode':mode,'X-Verse-Prepared':'1','X-Verse-Phrases':phrases}});j=await r.json();if(!r.ok)throw Error(j.error);
+ let r=await webFetch('/api/transcribe',{body:f,context:{name:a.name,query:songQuery},onStage:message=>progress(2,message),headers:{'X-Verse-Language':lang,'X-Verse-Mode':mode,'X-Verse-Prepared':'1','X-Verse-Phrases':phrases}});j=await r.json();if(!r.ok)throw Error(j.error);
  if(!j.warning)transcriptionCache.set(key,j);if(transcriptionCache.size>20)transcriptionCache.delete(transcriptionCache.keys().next().value);
  }
  if(recording||!clips.includes(c)||Object.keys(original).some(k=>c[k]!==original[k]))throw Error('O clipe mudou durante o reconhecimento. Tente novamente.');
  progress(3,'Montando letras sincronizadas…');pause();checkpoint();clips=clips.filter(x=>x.lyricSource!==c.id);
  for(let l of j.lines){let start=Math.max(0,l.start),end=Math.min(c.duration,l.end);if(end>start){let t=addText(l.text,c.start+start,end-start);t.lyricSource=c.id;t.words=(l.words||[]).map(w=>({...w,start:w.start-start,end:w.end-start}));if(mode==='voices'&&j.lines.some(q=>q.voice===2)){t.voice=l.voice||1;t.y=t.voice===2?16:-16;t.scale=.82;}}}
- render();progress(4,j.lines.length+' trechos gerados.'+(j.warning?' '+j.warning:''));
+ render();progress(4,j.lines.length+' trechos gerados.'+(j.reference?' Referência LRCLIB: '+j.reference.title+' — '+j.reference.artist+'.':'')+(j.warning?' '+j.warning:''));
  }catch(e){progress(0,e.message);}finally{b.disabled=false;}
 };
 $('export').onclick=async()=>{
