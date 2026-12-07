@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>VERSE Studio V52 RC — Editor de vídeo e letras</title>
+<title>VERSE Studio V53 RC — Editor de vídeo e letras</title>
 <link rel="stylesheet" href="/video.css">
 <link rel="stylesheet" href="/midnight.css">
 </head>
@@ -11,7 +11,7 @@
 <header>
 <div class="brand">
 <span class="brandMark">V</span>
-<div>Verse <small>Studio · V52 RC</small>
+<div>Verse <small>Studio · V53 RC</small>
 </div>
 </div>
 <div class="project">
@@ -182,6 +182,7 @@
 <label>Comprimento das frases<select id="phraseMode"><option value="full">Segmentação semântica universal (IA)</option><option value="short">Trechos curtos (V23)</option></select></label>
 <button id="lyrics" class="wide primary">Gerar letras com IA</button>
 <button id="reviseLyrics" class="wide">Revisar ortografia</button>
+<div class="referenceCard"><h3>Sincronização fina</h3><p>Corrija letras adiantadas ou atrasadas da faixa selecionada. Não consome IA e mantém o tempo relativo de cada palavra.</p><div style="display:flex;gap:6px"><button id="syncEarlier" style="flex:1">−100 ms</button><button id="syncLater" style="flex:1">+100 ms</button></div><label>Deslocamento adicional (ms)<input id="syncDelta" type="number" min="-5000" max="5000" step="10" value="200"></label><button id="syncApply" class="wide">Aplicar deslocamento</button><p id="syncFeedback" class="muted" role="status">Positivo atrasa a letra. Ctrl+Z desfaz.</p></div>
 <div class="referenceCard">
 <h3>Corrigir com letra de referência</h3>
 <p>Gere as letras primeiro. Cole a letra correta do trecho usado, incluindo todas as repetições. Se houver várias faixas, selecione o áudio ou uma letra vinculada.</p>
