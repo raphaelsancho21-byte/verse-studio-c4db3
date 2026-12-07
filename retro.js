@@ -13,7 +13,7 @@ export function paintRetro(ctx,clip,w,h,elapsed,words,current,wordStart){
  const text=strong?word.toLocaleUpperCase():words.slice(0,current+1).join(' ');
  const family=strong?'Impact, "Arial Black", sans-serif':'"Arial Rounded MT Bold", "Trebuchet MS", sans-serif';
  const compression=strong?.72:1;
- let size=Math.min(h*.47/scale,Math.min(w,h)*(strong?.48:.075)*factor/scale);
+ let size=Math.min(h*(clip.lyricSource?.32:.47)/scale,Math.min(w,h)*(strong?(clip.lyricSource?.32:.48):.075)*factor/scale);
  ctx.save();ctx.fillStyle=fg;ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=`${strong?900:700} ${size}px ${family}`;
  size*=Math.min(1,w*.83/scale/Math.max(1,ctx.measureText(text).width*compression));
  ctx.font=`${strong?900:700} ${size}px ${family}`;
