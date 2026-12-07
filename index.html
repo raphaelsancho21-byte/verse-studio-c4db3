@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>VERSE Studio V50 RC — Editor de vídeo e letras</title>
+<title>VERSE Studio V51 RC — Editor de vídeo e letras</title>
 <link rel="stylesheet" href="/video.css">
 <link rel="stylesheet" href="/midnight.css">
 </head>
@@ -11,7 +11,7 @@
 <header>
 <div class="brand">
 <span class="brandMark">V</span>
-<div>Verse <small>Studio · V50 RC</small>
+<div>Verse <small>Studio · V51 RC</small>
 </div>
 </div>
 <div class="project">
@@ -19,6 +19,7 @@
 <small id="saveState">Novo projeto</small>
 </div>
 <nav>
+<button id="openYouTube" title="Catálogo e player">YouTube</button>
 <button id="load" title="Biblioteca de projetos">Projetos</button>
 <button id="save">Salvar</button>
 <select id="exportFormat" aria-label="Formato de exportação"><option value="mp4">MP4</option><option value="webm">WebM</option></select>
@@ -282,6 +283,12 @@
 <div id="status" role="status">Importe uma mídia ou adicione texto para começar.</div>
 </section>
 </main>
+<dialog id="ytDialog" class="yt-studio"><header class="yt-head"><div><span class="eyebrow">VERSE / MUSIC</span><h2>YouTube Studio</h2></div><button id="ytClose">Fechar</button></header>
+ <div class="yt-grid"><div class="yt-library"><label>Pesquisar música ou colar link<input id="ytQuery" placeholder="Música, artista ou URL"></label><label class="yt-check"><input id="ytOnlyCC" type="checkbox">Somente vídeos com legendas</label><button id="ytSearch" class="wide primary">Pesquisar</button><div id="ytResults" class="yt-results"></div>
+ <details><summary>Chave YouTube Data API v3</summary><input id="ytKey" type="password" autocomplete="off" placeholder="Chave Google Cloud"><button id="ytSaveKey">Salvar</button><button id="ytClearKey">Remover</button><p id="ytKeyState" class="muted"></p><a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener noreferrer">Google Cloud Console</a></details></div>
+ <div class="yt-main"><h3 id="ytTitle">Nenhum vídeo selecionado</h3><div id="ytMount" class="yt-mount"><p>Selecione uma música</p></div><div class="yt-range"><label>Início (s)<input id="ytStart" type="number" step=".01" min="0" value="0"></label><label>Fim (s)<input id="ytEnd" type="number" step=".01" min="0" value="16"></label><button id="ytSetStart">Marcar início</button><button id="ytSetEnd">Marcar fim</button></div><div class="yt-actions"><button id="ytPreview" class="primary">Reproduzir trecho</button><button id="ytStop">Pausar</button><span id="ytClock">0.00 s</span></div>
+ <label>Música / artista para buscar letra<input id="ytSong" placeholder="Nome e artista"></label><button id="ytFindLyrics">Buscar no LRCLIB</button><select id="ytLyricsResults"><option value="">Selecione a letra</option></select><label>Ou importar legenda autorizada (SRT, VTT, LRC)<input type="file" id="ytCaptionFile" accept=".srt,.vtt,.lrc"></label><label>Ajuste da legenda (s)<input id="ytOffset" type="number" step=".05" value="0"></label><div id="ytLine" class="yt-line">Nenhuma letra selecionada</div>
+ <button id="ytAdd" class="wide primary">Adicionar letras do trecho à timeline</button><p class="muted">Prévia pelo player oficial. A exportação não inclui o áudio/vídeo do YouTube. Os tempos LRC são por linha; não inventamos tempos por palavra.</p></div></div><p id="ytStatus" role="status" aria-live="polite">Pesquise ou cole o link de uma música.</p></dialog>
 <dialog id="projectsDialog"><h2>Meus projetos</h2><p>Composições e arquivos de mídia salvos neste navegador. Não é necessário importar o áudio novamente.</p><div class="projectActions"><button id="newProject" class="primary">+ Novo projeto</button><button id="legacyProject">Importar JSON antigo</button><button id="backupProject">Exportar JSON</button><button id="closeProjects">Fechar</button></div><div id="projectList"></div></dialog>
 <input type="file" id="projectFile" accept=".json" hidden>
 <script type="module" src="/video.js">
