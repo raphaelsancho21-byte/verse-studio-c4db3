@@ -91,6 +91,24 @@ function localLyrics(){
         res.setHeader('Content-Type',format==='mp4'?'video/mp4':'video/webm');res.end(await readFile(output));
       }catch(e){fail(e.code==='ENOENT'?503:500,e.message);}finally{busy=false;if(dir)await rm(dir,{recursive:true,force:true}).catch(()=>{});}
     });
+    // Local-only forwarding to fixed, allowlisted providers. Never log keys or payloads.
+    server.middlewares.use('/api/cloud-music',async(req,res)=>{
+      const fail=(status,error)=>{if(res.destroyed)return;res.statusCode=status;res.setHeader('Content-Type','application/json');res.end(JSON.stringify({error}));};
+      if(req.method!=='POST'||!/^127\.0\.0\.1:\d+$/.test(req.headers.host||'')||req.headers.origin!=='http://'+req.headers.host||req.headers['x-verse-local']!=='1')return fail(403,'Solicitação local inválida.');
+      const type=new URL(req.url,'http://127.0.0.1').searchParams.get('type');
+      const urls={identify:'https://api.audd.io/',scribe:'https://api.elevenlabs.io/v1/speech-to-text',align:'https://api.elevenlabs.io/v1/forced-alignment'};
+      if(!Object.hasOwn(urls,type))return fail(400,'Serviço inválido.');
+      const contentType=req.headers['content-type']||'',key=req.headers['x-verse-provider-key'];
+      if(!contentType.startsWith('multipart/form-data;')||typeof key!=='string'||!key.trim()||key.length>512)return fail(400,'Configure a chave do serviço.');
+      const controller=new AbortController(),stop=()=>controller.abort();res.once('close',stop);
+      try{
+        let chunks=[],size=0;for await(const chunk of req){size+=chunk.length;if(size>25*1024*1024)return fail(413,'Arquivo maior que 25 MB.');chunks.push(chunk);}
+        const headers={'Content-Type':contentType};if(type!=='identify')headers['xi-api-key']=key;
+        const upstream=await fetch(urls[type],{method:'POST',headers,body:Buffer.concat(chunks),signal:AbortSignal.any([controller.signal,AbortSignal.timeout(120000)]),redirect:'error'});
+        const data=await upstream.json();if(!upstream.ok)return fail(upstream.status,'Serviço externo: HTTP '+upstream.status+'. Confira a chave, créditos e permissões.');
+        if(!res.destroyed){res.setHeader('Content-Type','application/json');res.end(JSON.stringify(data));}
+      }catch(e){fail(502,'Serviço externo indisponível ou tempo limite.');}finally{res.removeListener('close',stop);}
+    });
     server.middlewares.use('/.netlify/functions/lyrics-search',async(req,res)=>{
       try{
         if(req.method!=='POST'){res.statusCode=405;res.end('Method not allowed');return;}
