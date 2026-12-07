@@ -1,3 +1,4 @@
+import {mergeVoices} from './multi-voice.js';
 import {alignReference} from './reference-align.js';
 import { faithfulPrompt, gaps, insertGapWords, credibleRecovery } from './repetition-recovery.js';
 import { chooseMusical } from './musical.js';
@@ -22,7 +23,7 @@ export function processAudio(file,args=[],options={}){
     let ext=(file.name.match(/\.([a-z0-9]+)$/i)||[])[1]||'bin', input='input.'+ext, output='output.mp3';
     try{
       await ff.writeFile(input,new Uint8Array(await file.arrayBuffer()));
-      let code=await ff.exec(['-i',input,...args,'-vn','-map','0:a:0','-c:a','libmp3lame','-b:a',options.bitrate||'192k',...(options.mono?['-ac','1','-ar','16000']:[]),'-y',output]);
+      let code=await ff.exec(['-i',input,...args,'-vn','-map','0:a:0','-c:a','libmp3lame','-b:a',options.bitrate||'192k',...(options.mono?['-ac','1','-ar','16000']:options.stereo?['-ac','2','-ar','16000']:[]),'-y',output]);
       if(code!==0)throw Error('FFmpeg não conseguiu processar a mídia.');
       const bytes=await ff.readFile(output);return new File([bytes],safeName(file)+'-verse.mp3',{type:'audio/mpeg'});
     }finally{await ff.deleteFile(input).catch(()=>{});await ff.deleteFile(output).catch(()=>{});}
@@ -142,6 +143,32 @@ async function transcribe(file,lang,mode,prepared=false,full=false,onStage=()=>{
       }catch(e){warning='Verificação de lacunas incompleta: '+e.message;break;}
     }
     return {words,warning};
+  }
+  if(mode==='voices'){
+    const duration=await audioDuration(input),warnings=[];
+    const prompt=faithfulPrompt+' Pay attention to changes of singer, alternating sung and spoken lines, duets and audible backing responses. Do not insert singer labels or invent a second voice.';
+    onStage('1/3 · Reconhecendo a mistura original…');
+    const first=await pass(input,prompt),main=extract(first);
+    const channels=[];
+    for(const channel of ['left','right']){
+      onStage((channel==='left'?'2/3 · Canal esquerdo':'3/3 · Canal direito')+' — buscando vozes adicionais…');
+      try{
+        let clip;
+        const r=await fetch('/api/local-audio?'+new URLSearchParams({start:'0',duration:String(duration),channel}),{method:'POST',headers:{'X-Verse-Local':'1','Content-Type':'application/octet-stream'},body:input,signal:AbortSignal.timeout(125000)});
+        if(!r.ok||!r.headers.get('content-type')?.includes('audio/mpeg'))throw Error('Recorte estéreo indisponível');
+        clip=new File([await r.blob()],channel+'.mp3',{type:'audio/mpeg'});
+        const j=await pass(clip,prompt);
+        channels.push(credibleRecovery(j,extract(j)));
+      }catch(e){channels.push([]);warnings.push(channel+': '+e.message);}
+    }
+    const {primary,secondary}=mergeVoices(main,channels[0],channels[1],duration);
+    if(!primary.length&&!secondary.length)throw Error('Nenhuma palavra reconhecida.');
+    onStage('Organizando as frases e respostas vocais…');
+    let primaryLines;try{primaryLines=full?await phraseGroups(primary):group(primary);}catch(e){primaryLines=group(primary);warnings.push('Segmentação simplificada.');}
+    const secondLines=group(secondary).map(l=>({...l,voice:2}));
+    const lines=[...primaryLines.map(l=>({...l,voice:1})),...secondLines].sort((a,b)=>a.start-b.start);
+    warnings.push(secondary.length?'Segunda sequência candidata detectada; confira a prévia.':'Nenhuma segunda sequência simultânea confirmada. Vozes alternadas podem estar na letra principal.');
+    return {lines,warning:warnings.join(' '),alternatives:[],differences:[],language:first.language||lang||'auto'};
   }
   if(mode==='musical'){
     const prompt=faithfulPrompt;
