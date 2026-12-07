@@ -68,6 +68,12 @@ function layoutRows(ctx, words, maxWidth) {
 }
 
 export function paintLyrics(ctx, clip, w, h, elapsed) {
+  // Keep automatically generated lyrics inside the safe area without changing manual text.
+  if(clip.lyricSource){
+    const requested=Number(clip.size)||80;
+    const scale=Math.max(.05,Number(clip.scale)||1);
+    clip={...clip,size:Math.min(requested,90/Math.max(1,scale))};
+  }
   const style = normalizeStyle(clip.style);
   const preset = STYLES[style];
   const invert = style === 'invert';
