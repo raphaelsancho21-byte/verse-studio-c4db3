@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>VERSE Studio V49.2 RC — Editor de vídeo e letras</title>
+<title>VERSE Studio V49.3 RC — Editor de vídeo e letras</title>
 <link rel="stylesheet" href="/video.css">
 <link rel="stylesheet" href="/midnight.css">
 </head>
@@ -11,7 +11,7 @@
 <header>
 <div class="brand">
 <span class="brandMark">V</span>
-<div>Verse <small>Studio · V49.2 RC</small>
+<div>Verse <small>Studio · V49.3 RC</small>
 </div>
 </div>
 <div class="project">
@@ -178,6 +178,7 @@
 <h3>Reconhecer sua música</h3>
 <p>Use a faixa da timeline para gerar trechos com tempo por palavra.</p>
 <label>Modo de reconhecimento<select id="recognitionMode">
+<option value="smart" selected>Inteligente — pesquisa + reanálise de voz</option>
 <option value="fast">Rápido — Whisper Turbo</option>
 <option value="normal">Alta precisão — Whisper Large V3</option>
 <option value="musical">Musical avançado — duas análises</option>
@@ -185,7 +186,7 @@
 </select>
 </label>
 <label>Comprimento das frases<select id="phraseMode"><option value="full">Segmentação semântica universal (IA)</option><option value="short">Trechos curtos (V23)</option></select></label>
-<button id="lyrics" class="wide primary">Gerar letras da faixa</button>
+<button id="lyrics" class="wide primary">Gerar letras com IA</button>
 <button id="reviseLyrics" class="wide">Revisar ortografia</button>
 <div class="referenceCard">
 <h3>Corrigir com letra de referência</h3>
