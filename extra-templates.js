@@ -32,7 +32,7 @@ export function paintExtra(ctx,clip,w,h,elapsed,words,current,wordStart,family){
    const word=words[current],size=fit(word,Math.min(H*.5,s*1.85));
    ctx.save();ctx.scale(.82+.18*ease,.82+.18*ease);ctx.shadowColor=color;ctx.shadowBlur=size*.3*(1-ease);line(word,0,0,size);ctx.restore();
    if(current>0)line(words[current-1],0,-size*.85,fit(words[current-1],size*.28),.28);
-   if(current+1<words.length)line(words[current+1],0,size*.85,fit(words[current+1],size*.28),.28);return;
+   if(!clip.lyricSource&&current+1<words.length)line(words[current+1],0,size*.85,fit(words[current+1],size*.28),.28);return;
  }
  if(style==='editorial'){
    const hero=words.reduce((a,b)=>b.length>a.length?b:a,''),idx=words.indexOf(hero),top=words.slice(0,idx).join(' '),bottom=words.slice(idx+1,current+1).join(' ');
@@ -51,5 +51,5 @@ export function paintExtra(ctx,clip,w,h,elapsed,words,current,wordStart,family){
  }
  // Karaoke: stable line wrapping, upcoming words dimmed, current word highlighted.
  const rows=[];function wrap(){rows.length=0;font();let row=[],width=0,space=ctx.measureText(' ').width;words.forEach((word,i)=>{const widthWord=ctx.measureText(word).width;if(row.length&&width+space+widthWord>W){rows.push(row);row=[];width=0;}row.push({word,i,x:width+(row.length?space:0),width:widthWord});width=row.at(-1).x+widthWord;});if(row.length)rows.push(row);}
- s=Math.min(s,...words.map(word=>fit(word,s)));wrap();while(rows.length*s*1.45>H&&s>4){s=Math.max(4,s*.85);wrap();}font();ctx.textAlign='left';rows.forEach((row,j)=>{const total=row.at(-1).x+row.at(-1).width,y=(j-(rows.length-1)/2)*s*1.45;for(const t of row){const x=t.x-total/2;if(t.i===current){ctx.save();ctx.globalAlpha*=.2;ctx.fillRect(x-s*.09,y-s*.6,t.width+s*.18,s*1.2);ctx.restore();ctx.fillRect(x,y+s*.48,t.width*Math.max(.08,ease),Math.max(2,s*.035));}line(t.word,x,y,s,t.i===current?1:t.i<current?.65:.23);}});
+ s=Math.min(s,...words.map(word=>fit(word,s)));wrap();while(rows.length*s*1.45>H&&s>4){s=Math.max(4,s*.85);wrap();}font();ctx.textAlign='left';rows.forEach((row,j)=>{const total=row.at(-1).x+row.at(-1).width,y=(j-(rows.length-1)/2)*s*1.45;for(const t of row){if(clip.lyricSource&&t.i>current)continue;const x=t.x-total/2;if(t.i===current){ctx.save();ctx.globalAlpha*=.2;ctx.fillRect(x-s*.09,y-s*.6,t.width+s*.18,s*1.2);ctx.restore();ctx.fillRect(x,y+s*.48,t.width*Math.max(.08,ease),Math.max(2,s*.035));}line(t.word,x,y,s,t.i===current?1:t.i<current?.65:.23);}});
 }
