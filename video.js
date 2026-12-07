@@ -314,6 +314,8 @@ subtitleStudio=setupSubtitleStudio({getMedia:getSubtitleMedia,seek,pause,say,bus
    const weights=words.map(word=>{const clean=word.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();const syllables=(clean.match(/[aeiouy]+/g)||[]).length;return Math.max(1,syllables)*.7+Math.min(12,clean.replace(/[^\p{L}\p{N}]/gu,'').length)*.12+(/[,.!?;:]$/.test(word)?.35:0);});
    const total=weights.reduce((a,b)=>a+b,0);let cursor=0;
    t.words=words.map((text,i)=>{const start=cursor;cursor+=t.duration*weights[i]/total;return {text,start,end:i===words.length-1?t.duration:cursor};});
+   const delay=Math.min(.08,t.duration*.08);const factor=(t.duration-delay)/t.duration;
+   t.words=t.words.map(w=>({...w,start:delay+w.start*factor,end:delay+w.end*factor}));
   }
  }
  selected=null;render();showRight('subtitles');
