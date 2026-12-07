@@ -3,7 +3,10 @@ import {validatedWords,makeTimedGroups} from './sync-validation.js';
 import {parseLrc} from './lrc-sync.js';
 import {listProjects,saveProject,openProject,deleteProject} from './projects.js';
 import {retimeLyrics} from './lyric-retime.js';
-import {webFetch,audioEffects,finalizeVideo} from './web.js';
+// Defer the AI and processing graph until an editing operation needs it.
+const webFetch=async(...args)=>(await import('./web.js')).webFetch(...args);
+const audioEffects=async(...args)=>(await import('./web.js')).audioEffects(...args);
+const finalizeVideo=async(...args)=>(await import('./web.js')).finalizeVideo(...args);
 import {FONTS,STYLES,normalizeStyle,paintLyrics} from './typography.js';
 import {addFontOptions,setupDesign} from './design-controls.js';
 const $=id=>document.getElementById(id),canvas=$('canvas'),ctx=canvas.getContext('2d'),LANES=[['text','Texto'],['video','Vídeo 1'],['video2','Vídeo 2'],['audio','Áudio 1'],['audio2','Áudio 2']],LEFT=94;
