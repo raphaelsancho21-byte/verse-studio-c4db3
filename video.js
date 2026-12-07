@@ -1,3 +1,4 @@
+import {planLyricShift} from './timing-calibration.js';
 import {parseLrc} from './lrc-sync.js';
 import {listProjects,saveProject,openProject,deleteProject} from './projects.js';
 import {retimeLyrics} from './lyric-retime.js';
@@ -430,3 +431,27 @@ $('recognitionEngine').value=localStorage.getItem('verse.recognition.engine')===
 $('recognitionEngine').onchange=()=>localStorage.setItem('verse.recognition.engine',$('recognitionEngine').value);
 $('geminiKeyStatus').textContent=localStorage.getItem(geminiKeyStorage)?'Chave Gemini salva neste navegador.':'Chave Gemini não configurada.';
 $('saveGeminiKey').onclick=()=>{const k=$('geminiKey').value.trim();if(!k)return say('Informe sua chave Gemini.');localStorage.setItem(geminiKeyStorage,k);$('geminiKey').value='';$('geminiKeyStatus').textContent='Chave Gemini salva neste navegador.';transcriptionCache.clear();say('Gemini pronto para gerar letras.');};
+
+function syncSource(){
+ const c=chosen();
+ const ids=[...new Set(clips.filter(x=>x.lane==='text'&&x.lyricSource).map(x=>x.lyricSource))].filter(id=>clips.some(x=>x.id===id&&x.lane!=='text'));
+ if(c?.lyricSource&&ids.includes(c.lyricSource))return c.lyricSource;
+ if(c&&ids.includes(c.id))return c.id;
+ if(ids.length===1)return ids[0];
+ throw Error(ids.length?'Selecione a faixa de áudio ou uma letra vinculada.':'Gere letras para uma faixa primeiro.');
+}
+function calibrateLyrics(deltaMs){
+ if(workBusy()||projectBusy)return say('Conclua a operação atual.');
+ try{
+  const plan=planLyricShift(clips,syncSource(),deltaMs);
+  if(!plan.deltaMs)return say('O ajuste ultrapassaria o início da faixa.');
+  pause();checkpoint();
+  for(const change of plan.changes){const c=clips.find(x=>x.id===change.id);c.start=change.start;}
+  render();
+  $('syncFeedback').textContent=plan.changes.length+' trechos · '+(plan.deltaMs>0?'+':'')+plan.deltaMs+' ms.'+(plan.overhang>.01?' As últimas letras ultrapassam o áudio em '+Math.round(plan.overhang*1000)+' ms.':'')+' Ctrl+Z desfaz.';
+  say($('syncFeedback').textContent);
+ }catch(e){$('syncFeedback').textContent=e.message;say(e.message);}
+}
+$('syncEarlier').onclick=()=>calibrateLyrics(-100);
+$('syncLater').onclick=()=>calibrateLyrics(100);
+$('syncApply').onclick=()=>{const raw=$('syncDelta').value;if(!raw.trim())return say('Informe o ajuste em milissegundos.');calibrateLyrics(Number(raw));};
