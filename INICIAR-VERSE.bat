@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-title VERSE Studio V53.1 RC - Local
+title VERSE Studio V2.0.0 - Local
 where node >nul 2>&1
 if errorlevel 1 (
  echo Node.js 22 LTS ou superior e necessario.
@@ -29,8 +29,8 @@ if errorlevel 1 (
  if exist "%~dp0ffmpeg.exe" (
   set "VERSE_FFMPEG=%~dp0ffmpeg.exe"
  ) else (
-  echo FFmpeg nativo nao encontrado. O editor usara WebAssembly.
-  echo Para acelerar, instale FFmpeg ou coloque ffmpeg.exe nesta pasta.
+  echo FFmpeg nativo nao encontrado. A exportacao MP4 e os efeitos de audio precisam do FFmpeg nativo.
+  echo Instale FFmpeg ou coloque ffmpeg.exe nesta pasta. WebM continua disponivel.
  )
 )
 echo Abrindo VERSE Studio no navegador. A porta usada aparece abaixo.
