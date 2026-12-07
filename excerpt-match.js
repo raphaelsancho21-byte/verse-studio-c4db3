@@ -18,5 +18,5 @@ export function findExcerpt(observed,lyrics){
  const selected=ref.slice(best.start,best.end).join(' '),other=candidates.find(x=>x.cost<=best.cost+.5&&ref.slice(x.start,x.end).map(norm).join(' ')!==ref.slice(best.start,best.end).map(norm).join(' '));
  if(other)throw Error('Há mais de um trecho possível. Use a letra exata do recorte.');
  if(best.anchors[0][0]!==0||best.anchors.at(-1)[0]!==n-1)throw Error('Início ou fim do vocal incerto. Confira a letra do recorte.');
- return {text:selected,coverage:best.coverage,start:best.start,end:best.end};
+ return {text:selected,coverage:best.coverage,start:best.start,end:best.end,anchors:best.anchors.map(([i,j])=>[observed.indexOf(obs[i]),j])};
 }
