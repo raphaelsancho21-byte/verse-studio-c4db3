@@ -82,12 +82,12 @@ export function paintLyrics(ctx, clip, w, h, elapsed) {
   if (!words.length) return;
   const timed = Array.isArray(clip.words) && clip.words.length === words.length
     && clip.words.every((word, i) => Number.isFinite(word.start) && (!i || word.start >= clip.words[i-1].start));
-  const wordStart = i => timed ? Math.max(0, clip.words[i].start) : i * clip.duration / words.length;
+  const wordStart = i => clip.captionTiming==='cue'?0:timed ? Math.max(0, clip.words[i].start) : i * clip.duration / words.length;
   const current = words.findLastIndex((_, i) => wordStart(i) <= elapsed);
   if (current < 0 && !['duo','retro'].includes(style)) return;
 
   const family = (Object.hasOwn(FONTS, clip.font) && FONTS[clip.font][1]) || FONTS[preset.font][1];
-  if(style==='retro'){paintRetro(ctx,clip,w,h,elapsed,words,current,wordStart);return;}
+  if(style==='retro'){if(clip.captionTiming==='cue'){paintRetro(ctx,clip,w,h,elapsed,[words.join(' ')],0,()=>0);return;}paintRetro(ctx,clip,w,h,elapsed,words,current,wordStart);return;}
   if(Object.hasOwn(EXTRA_STYLES,style)){paintExtra(ctx,clip,w,h,elapsed,words,current,wordStart,family);return;}
   if(style==='duo'){paintDuo(ctx,clip,w,h,elapsed,words,current,wordStart,family);return;}
   const scale = Math.max(.05, clip.scale);
@@ -96,7 +96,7 @@ export function paintLyrics(ctx, clip, w, h, elapsed) {
   const minSize = 4;
   let size = Math.max(minSize, clip.size * Math.min(w,h) / 1080 * 1.18);
   let rows;
-  const kinetic=style==='kinetic';
+  const kinetic=style==='kinetic'&&clip.captionTiming!=='cue';
   const single=clip.layout==='single';
   const displayTokens=kinetic?[words[current]]:single?words:style==='stacked'?words.flatMap((word,i)=>i>0&&i%2===0?['\n',word]:[word]):tokens;
   function fit() {
