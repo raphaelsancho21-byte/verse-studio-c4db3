@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>VERSE Studio V53.1 RC — Editor de vídeo e letras</title>
+<title>VERSE Studio V2.0.0 — Editor de vídeo e letras</title>
 <link rel="stylesheet" href="/video.css">
-<link rel="stylesheet" href="/midnight.css">
+<link rel="stylesheet" href="/studio-v2.css">
 </head>
 <body>
 <header>
 <div class="brand">
-<span class="brandMark">V</span>
-<div>Verse <small>Studio · V53.1 RC</small>
+<span class="brandMark">V.</span>
+<div>VERSE <small>STUDIO / 2.0.0</small>
 </div>
 </div>
 <div class="project">
@@ -19,7 +19,7 @@
 <small id="saveState">Novo projeto</small>
 </div>
 <nav>
-<button id="openYouTube" title="Catálogo e player">YouTube</button>
+<span class="local-indicator">● LOCAL</span>
 <button id="load" title="Biblioteca de projetos">Projetos</button>
 <button id="save">Salvar</button>
 <select id="exportFormat" aria-label="Formato de exportação"><option value="mp4">MP4</option><option value="webm">WebM</option></select>
@@ -43,11 +43,11 @@
 </svg>
 <small>Modelos</small>
 </button>
-<button data-section="ai" title="IA">
+<button data-section="subtitles" title="Letras">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 <path d="m12 2 2.7 7.3L22 12l-7.3 2.7L12 22l-2.7-7.3L2 12l7.3-2.7L12 2Z"/>
 </svg>
-<small>IA</small>
+<small>Letras</small>
 </button>
 <button data-section="audio" title="Áudio">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -61,9 +61,7 @@
 </svg>
 <small>Marca</small>
 </button>
-<div class="railBottom">
-<a href="/lyrics.html" title="Abrir editor clássico">Clássico</a>
-</div>
+<div class="railBottom"><span>2.0</span></div>
 </div>
 <aside class="library">
 <div class="workspaceHeading">
@@ -91,7 +89,7 @@
 </select>
 </label>
 </div>
-<div class="as-card"><b>Sincronização das letras</b><label>Ajuste em ms <input id="syncMs" type="number" min="-2000" max="2000" step="10" value="150"></label><button id="syncAll" class="wide">Ajustar todas as letras</button><button id="syncClip" class="wide">Ajustar trecho selecionado</button><button id="syncAuto" class="wide">Detectar início vocal (experimental)</button><p class="muted">Positivo atrasa; negativo adianta. O ajuste não altera os cortes de frases.</p></div><div id="styles" class="styleGrid">
+<div class="as-card"><b>Sincronização das letras</b><label>Ajuste em ms <input id="syncMs" type="number" min="-2000" max="2000" step="10" value="150"></label><button id="syncAll" class="wide">Ajustar todas as letras</button><button id="syncClip" class="wide">Ajustar trecho selecionado</button><p class="muted">Positivo atrasa; negativo adianta. O ajuste não altera os cortes de frases.</p></div><div id="styles" class="styleGrid">
 </div><fieldset id="duoControls" hidden class="as-card"><b>Duo Color · personalização</b><label>Fundo A<input type="color" id="duo-a"></label><label>Fundo B<input type="color" id="duo-b"></label><label>Texto no fundo A<input type="color" id="duo-textA"></label><label>Texto no fundo B<input type="color" id="duo-textB"></label><label>Alternância<select id="duo-mode"><option value="phrase">Por frase</option><option value="word">Por palavra</option><option value="split">Fundo dividido</option><option value="beat">Pulso fixo (120 BPM)</option></select></label><label>Entrada<select id="duo-animation"><option value="fade">Fade</option><option value="pop">Pop</option><option value="slide">Slide</option></select></label><label>Alinhamento<select id="duo-align"><option value="center">Centro</option><option value="top">Topo</option><option value="bottom">Baixo</option></select></label></fieldset>
 <fieldset id="retroControls" hidden class="as-card"><b>Retro Contrast · personalização</b><label>Fundo A<input type="color" id="retro-a"></label><label>Fundo B<input type="color" id="retro-b"></label><label>Texto no fundo A<input type="color" id="retro-textA"></label><label>Texto no fundo B<input type="color" id="retro-textB"></label><p class="muted">Sem estrela. As cores funcionam como no Duo Color, aplicadas ao novo tema.</p></fieldset>
 </section>
@@ -134,7 +132,7 @@
 <section class="preview">
 <div class="previewTop">
 <div class="monitorTitle">
-<b>Prévia</b>
+<b>Monitor</b>
 <span id="previewMode">Amostra do modelo</span>
 </div>
 <select id="ratio" aria-label="Proporção do vídeo">
@@ -143,7 +141,7 @@
 <option value="1080x1080">1:1</option>
 </select>
 </div>
-<div class="stage">
+<div class="stage"><div class="stage-label">COMPOSITION</div>
 <canvas id="canvas" width="1920" height="1080">
 </canvas>
 </div>
@@ -159,10 +157,10 @@
 </section>
 <aside class="inspector">
 <div class="rightTabs">
-<button data-right-tab="ai" class="active">
+<button data-right-tab="subtitles" class="active">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 <path d="m12 2 2.7 7.3L22 12l-7.3 2.7L12 22l-2.7-7.3L2 12l7.3-2.7L12 2Z"/>
-</svg> Assistente</button>
+</svg> Letras</button>
 <button data-right-tab="props">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 <path d="M4 7h16M4 17h16"/>
@@ -170,82 +168,14 @@
 <circle cx="15" cy="17" r="3" fill="currentColor"/>
 </svg> Ajustes</button>
 </div>
-<section data-right="ai">
-<div class="assistantIntro"><span class="eyebrow">VERSE / Lyrics Studio</span>
-<h2>Letras sincronizadas</h2>
-</div>
-<section class="sync-panel"><span class="sync-eyebrow">01 / LETRAS</span><h3>Referência da música</h3><p class="muted">Opcional: informe título e artista ou cole a letra. A IA busca e confere a referência automaticamente.</p><label>Música / artista<input id="lrcQuery" placeholder="Nome da música e artista"></label><button id="lrcSearch" class="wide">Buscar no LRCLIB</button><select id="lrcResults" aria-label="Versão da música"><option value="">Nenhuma música selecionada</option></select><button id="lrcCopy" class="wide">Visualizar / editar letra</button><label hidden>Início<input id="lrcOrigin" type="number" value="0"></label><label hidden>Velocidade<input id="lrcSpeed" type="number" value="1"></label><p id="lrcStatus" class="muted" role="status" aria-live="polite">A busca manual é opcional.</p></section>
-<div class="aiCard">
-<h3>Reconhecer sua música</h3>
-<p>Use a faixa da timeline para gerar trechos com tempo por palavra.</p>
-<label>Motor de reconhecimento<select id="recognitionEngine"><option value="gemini">Gemini 3.8 Flash · experimental</option><option value="cloud">Motor anterior (Groq / Scribe)</option></select></label><label>Chave Gemini<input id="geminiKey" type="password" autocomplete="off" placeholder="Chave do Google AI Studio"></label><button id="saveGeminiKey" class="wide">Salvar chave Gemini</button><p id="geminiKeyStatus" class="muted"></p><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Obter chave Gemini</a><p class="muted">Gemini analisa o áudio em duas etapas, sem Whisper ou LRCLIB. Envia o recorte ao Google; sujeito aos limites e preços da sua conta. Os tempos são estimados pela IA.</p>
-<label>Comprimento das frases<select id="phraseMode"><option value="full">Segmentação semântica universal (IA)</option><option value="short">Trechos curtos (V23)</option></select></label>
-<button id="lyrics" class="wide primary">Gerar letras com IA</button>
-<button id="reviseLyrics" class="wide">Revisar ortografia</button>
-<div class="referenceCard"><h3>Sincronização fina</h3><p>Corrija letras adiantadas ou atrasadas da faixa selecionada. Não consome IA e mantém o tempo relativo de cada palavra.</p><div style="display:flex;gap:6px"><button id="syncEarlier" style="flex:1">−100 ms</button><button id="syncLater" style="flex:1">+100 ms</button></div><label>Deslocamento adicional (ms)<input id="syncDelta" type="number" min="-5000" max="5000" step="10" value="200"></label><button id="syncApply" class="wide">Aplicar deslocamento</button><p id="syncFeedback" class="muted" role="status">Positivo atrasa a letra. Ctrl+Z desfaz.</p></div>
-<div class="referenceCard">
-<h3>Corrigir com letra de referência</h3>
-<p>Gere as letras primeiro. Cole a letra correta do trecho usado, incluindo todas as repetições. Se houver várias faixas, selecione o áudio ou uma letra vinculada.</p>
-<label for="referenceLyrics">Letra correta</label>
-<textarea id="referenceLyrics" rows="6" placeholder="Cole a letra correta aqui…"></textarea>
-<button id="referenceApply" class="wide primary">Corrigir e reajustar timeline com IA</button>
-<p id="referenceStatus" class="muted" role="status" aria-live="polite">Pronto para corrigir.</p>
-</div>
-<progress id="recognitionProgress" max="4" value="0">
-</progress>
-<p id="recognitionStage" class="muted" aria-live="polite">Pronto para reconhecer.</p>
-<label>Idioma<select id="lang">
-<option value="">Automático</option>
-<option value="pt">Português</option>
-<option value="en">Inglês</option>
-<option value="es">Espanhol</option>
-<option value="fr">Francês</option>
-<option value="ko">Coreano</option>
-<option value="ja">Japonês</option>
-<option value="zh">Chinês</option>
-<option value="de">Alemão</option>
-<option value="it">Italiano</option>
-<option value="ru">Russo</option>
-<option value="ar">Árabe</option>
-<option value="hi">Hindi</option>
-<option value="tr">Turco</option>
-<option value="nl">Holandês</option>
-<option value="pl">Polonês</option>
-<option value="sv">Sueco</option>
-<option value="uk">Ucraniano</option>
-<option value="id">Indonésio</option>
-<option value="th">Tailandês</option>
-<option value="vi">Vietnamita</option>
-<option value="ro">Romeno</option>
-<option value="el">Grego</option>
-</select>
-</label>
-<label>Chave Groq<input id="apiKey" type="password" autocomplete="off" placeholder="Sua chave pessoal">
-</label>
-<button id="saveKey" class="wide">Salvar chave</button><details class="sync-advanced"><summary>Integrações de áudio (opcionais)</summary><p class="muted">Ao salvar chaves, você habilita o envio do áudio para esses serviços durante a geração. Podem consumir créditos ou gerar cobranças no seu plano.</p><label>AudD · identificação musical<input id="auddKey" type="password" autocomplete="off" placeholder="Token AudD"></label><label>ElevenLabs · Scribe e alinhamento<input id="elevenKey" type="password" autocomplete="off" placeholder="Chave ElevenLabs"></label><button id="saveCloudKeys" class="wide">Salvar integrações</button><button id="clearCloudKeys" class="wide">Desativar integrações opcionais</button><p id="cloudKeyStatus" class="muted"></p></details>
-</div>
-<div class="aiCard" style="margin-top:12px">
-<h3>Traduzir letras</h3>
-<p>Troque o idioma do texto, sem alterar a música ou a duração dos trechos.</p>
-<label>Idioma de destino<select id="translationLanguage">
-<option value="pt-BR">Português (Brasil)</option>
-<option value="en">Inglês</option>
-<option value="es">Espanhol</option>
-<option value="fr">Francês</option>
-<option value="ko">Coreano</option>
-<option value="ja">Japonês</option>
-<option value="de">Alemão</option>
-<option value="it">Italiano</option>
-<option value="ru">Russo</option>
-<option value="zh">Chinês (simplificado)</option>
-</select>
-</label>
-<button id="translateLyrics" class="wide gold">Traduzir todas as letras</button>
-<button id="restoreLyrics" class="wide secondaryAction">Restaurar letras originais</button>
-</div>
-<button id="openStyles" class="wide secondaryAction">Abrir modelos de letras</button>
-<div id="aiFeedback" aria-live="polite">
-</div>
+<section data-right="subtitles">
+<div class="assistantIntro"><span class="eyebrow">WORKFLOW / 01</span><h2>Lyrics Studio</h2><p class="muted">Importe. Compare. Sincronize.</p></div>
+<div class="studio-step"><span class="step-number">01</span><h3>Importar legenda</h3><label class="subtitle-drop">Selecionar SRT / VTT<input id="subFile" type="file" accept=".srt,.vtt,text/plain"></label><p id="subCount" class="muted"></p><label>Tempo da legenda<select id="subOrigin"><option value="clip">Começa no início do recorte</option><option value="source">Tempo do arquivo completo</option></select></label></div>
+<div class="studio-step"><span class="step-number">02</span><h3>Encontrar a letra</h3><label>Título e artista<input id="subQuery" placeholder="Música — artista"></label><div class="inline-actions"><button id="subSearch" class="primary">Buscar LRCLIB</button><button id="subIdentify">Identificar na web</button></div><select id="subResults" aria-label="Versão da música"><option value="">Nenhuma referência selecionada</option></select><details><summary>Letra de referência / edição manual</summary><textarea id="subReference" rows="5" placeholder="Cole a letra correta aqui"></textarea><button id="subCompare" class="wide">Comparar texto</button></details><p class="muted">O LRCLIB fornece o texto, nunca substitui os tempos do SRT.</p></div>
+<div class="studio-step"><span class="step-number">03</span><h3>Revisar e aplicar</h3><div class="inline-actions"><span id="subChanges" class="muted"></span><button id="subOriginal">Restaurar SRT</button></div><div id="subRows" class="subtitle-list"></div><label>Exibição das letras<select id="subTiming"><option value="cue">Frase inteira · tempo original</option><option value="estimated">Por palavra · tempos estimados</option></select></label><button id="subApply" class="wide primary">Aplicar à timeline</button><p id="subStatus" role="status" class="muted" aria-live="polite">Selecione um SRT ou VTT.</p></div>
+<div class="studio-step"><h3>Sincronização fina</h3><div class="inline-actions"><button id="syncEarlier">−100 ms</button><button id="syncLater">+100 ms</button></div><label>Deslocamento adicional (ms)<input id="syncDelta" type="number" min="-5000" max="5000" step="10" value="200"></label><button id="syncApply" class="wide">Aplicar deslocamento</button><p id="syncFeedback" class="muted" role="status">Positivo atrasa. Ctrl+Z desfaz.</p></div>
+<button id="restoreLyrics" class="wide">Restaurar tradução de projeto antigo</button>
+<button id="openStyles" class="wide">Abrir templates</button>
 </section>
 <section data-right="props" hidden>
 <div class="workspaceHeading">
@@ -254,20 +184,20 @@
 </div>
 </div>
 </section>
-<section data-right="audio" hidden><div class="workspaceHeading"><h2>Audio Studio</h2><p class="muted">Selecione uma faixa de áudio na timeline.</p></div><button id="asImport" class="wide">＋ Importar áudio</button><div class="as-card"><span class="eyebrow">PRESETS</span><div class="as-presets"><button data-as="normal">Original</button><button data-as="slow">Slowed</button><button data-as="sped">Speed up</button><button data-as="night">Nightcore</button><button data-as="deep">Deep</button><button data-as="space">Slowed + Echo</button></div></div><div class="as-card" id="asControls"><span class="eyebrow">MOTION & TONE</span></div><div class="as-card"><span class="eyebrow">PRÉVIA PROCESSADA</span><p class="muted" id="asInfo">Importe uma música para começar.</p><audio id="asPlayer" controls preload="metadata" style="width:100%"></audio><button id="asPreview" class="full">Gerar prévia</button><label>Sincronizar letras<select id="asLyricSync"><option value="auto">Automático (recomendado)</option><option value="range">Todas as letras no intervalo</option><option value="linked">Somente letras vinculadas</option><option value="off">Não ajustar letras</option></select></label><button id="audioApply" class="primary full">Aplicar à timeline</button><button id="asDownload" class="full">Exportar áudio MP3</button><button id="asReset" class="full">Restaurar controles</button><p class="muted">O processamento usa FFmpeg, sem consumir a Groq. Aplicar altera a faixa atual; os tempos das letras são recalculados. A edição pode ser desfeita com Ctrl+Z.</p><p class="muted" id="asStatus" role="status"></p></div></section>
+<section data-right="audio" hidden><div class="workspaceHeading"><h2>Audio Studio</h2><p class="muted">Selecione uma faixa de áudio na timeline.</p></div><button id="asImport" class="wide">＋ Importar áudio</button><div class="as-card"><span class="eyebrow">PRESETS</span><div class="as-presets"><button data-as="normal">Original</button><button data-as="slow">Slowed</button><button data-as="sped">Speed up</button><button data-as="night">Nightcore</button><button data-as="deep">Deep</button><button data-as="space">Slowed + Echo</button></div></div><div class="as-card" id="asControls"><span class="eyebrow">MOTION & TONE</span></div><div class="as-card"><span class="eyebrow">PRÉVIA PROCESSADA</span><p class="muted" id="asInfo">Importe uma música para começar.</p><audio id="asPlayer" controls preload="metadata" style="width:100%"></audio><button id="asPreview" class="full">Gerar prévia</button><label>Sincronizar letras<select id="asLyricSync"><option value="auto">Automático (recomendado)</option><option value="range">Todas as letras no intervalo</option><option value="linked">Somente letras vinculadas</option><option value="off">Não ajustar letras</option></select></label><button id="audioApply" class="primary full">Aplicar à timeline</button><button id="asDownload" class="full">Exportar áudio MP3</button><button id="asReset" class="full">Restaurar controles</button><p class="muted">O processamento usa FFmpeg, localmente. Aplicar altera a faixa atual; os tempos das letras são recalculados. A edição pode ser desfeita com Ctrl+Z.</p><p class="muted" id="asStatus" role="status"></p></div></section>
 </aside>
 <section class="timeline">
 <div class="timelineTop">
 <div>
-<b>Timeline</b>
+<div class="timeline-heading"><b>Timeline</b><small id="trackSummary">0 trechos · 0 mídias</small></div>
 <button id="split">Dividir</button>
 <button id="delete">Excluir</button>
 <button id="undo" title="Desfazer" aria-label="Desfazer">↶</button>
 <button id="redo" title="Refazer" aria-label="Refazer">↷</button>
-<button id="snap" class="active" aria-pressed="true">Ímã</button>
+<button id="fitTimeline" title="Enquadrar toda a composição">Enquadrar</button><button id="snap" class="active" aria-pressed="true">Ímã</button>
 </div>
 <div>
-<label>Zoom <input id="zoom" type="range" min="20" max="180" value="65">
+<label class="follow-control"><input id="followPlayhead" type="checkbox" checked> Seguir</label><label>Zoom <input id="zoom" type="range" min="5" max="220" value="65">
 </label>
 </div>
 </div>
@@ -284,12 +214,6 @@
 <div id="status" role="status">Importe uma mídia ou adicione texto para começar.</div>
 </section>
 </main>
-<dialog id="ytDialog" class="yt-studio"><header class="yt-head"><div><span class="eyebrow">VERSE / MUSIC</span><h2>YouTube Studio</h2></div><button id="ytClose">Fechar</button></header>
- <div class="yt-grid"><div class="yt-library"><label>Pesquisar música ou colar link<input id="ytQuery" placeholder="Música, artista ou URL"></label><label class="yt-check"><input id="ytOnlyCC" type="checkbox">Somente vídeos com legendas</label><button id="ytSearch" class="wide primary">Pesquisar</button><div id="ytResults" class="yt-results"></div>
- <details><summary>Chave YouTube Data API v3</summary><input id="ytKey" type="password" autocomplete="off" placeholder="Chave Google Cloud"><button id="ytSaveKey">Salvar</button><button id="ytClearKey">Remover</button><p id="ytKeyState" class="muted"></p><a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener noreferrer">Google Cloud Console</a></details></div>
- <div class="yt-main"><h3 id="ytTitle">Nenhum vídeo selecionado</h3><a id="ytExternal" href="#" target="_blank" rel="noopener noreferrer" hidden>Assistir no YouTube</a><div id="ytMount" class="yt-mount"><p>Selecione uma música</p></div><div class="yt-range"><label>Início (s)<input id="ytStart" type="number" step=".01" min="0" value="0"></label><label>Fim (s)<input id="ytEnd" type="number" step=".01" min="0" value="16"></label><button id="ytSetStart">Marcar início</button><button id="ytSetEnd">Marcar fim</button></div><div class="yt-actions"><button id="ytPreview" class="primary">Reproduzir trecho</button><button id="ytStop">Pausar</button><span id="ytClock">0.00 s</span></div>
- <label>Música / artista para buscar letra<input id="ytSong" placeholder="Nome e artista"></label><button id="ytFindLyrics">Buscar no LRCLIB</button><select id="ytLyricsResults"><option value="">Selecione a letra</option></select><label>Ou importar legenda autorizada (SRT, VTT, LRC)<input type="file" id="ytCaptionFile" accept=".srt,.vtt,.lrc"></label><label>Ajuste da legenda (s)<input id="ytOffset" type="number" step=".05" value="0"></label><div id="ytLine" class="yt-line">Nenhuma letra selecionada</div>
- <button id="ytAdd" class="wide primary">Adicionar letras do trecho à timeline</button><p class="muted">Prévia pelo player oficial. A exportação não inclui o áudio/vídeo do YouTube. Os tempos LRC são por linha; não inventamos tempos por palavra.</p></div></div><p id="ytStatus" role="status" aria-live="polite">Pesquise ou cole o link de uma música.</p></dialog>
 <dialog id="projectsDialog"><h2>Meus projetos</h2><p>Composições e arquivos de mídia salvos neste navegador. Não é necessário importar o áudio novamente.</p><div class="projectActions"><button id="newProject" class="primary">+ Novo projeto</button><button id="legacyProject">Importar JSON antigo</button><button id="backupProject">Exportar JSON</button><button id="closeProjects">Fechar</button></div><div id="projectList"></div></dialog>
 <input type="file" id="projectFile" accept=".json" hidden>
 <script type="module" src="/video.js">
