@@ -1,0 +1,7 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {gaps,insertGapWords,credibleRecovery,faithfulPrompt} from '../repetition-recovery.js';
+const w=(text,start,end)=>({text,start,end});
+test('identical phrases at distinct times survive',()=>{const old=[w('I',0,.2),w('love',.2,.4),w('you',.4,.7),w('I',3,3.2),w('love',3.2,3.4),w('you',3.4,3.7)];const result=insertGapWords(old,[w('I',1,1.2),w('love',1.2,1.4),w('you',1.4,1.7)],{start:.7,end:3});assert.equal(result.map(x=>x.text).join(' '),'I love you I love you I love you');assert.deepEqual(result.filter(x=>old.includes(x)),old);});
+test('gaps include beginning, middle and end; bounded requests',()=>{assert.deepEqual(gaps([w('a',1,2),w('b',4,5)],6),[{start:0,end:1},{start:2,end:4},{start:5,end:6}]);assert.equal(gaps([],1000).length,6);});
+test('reject duplicated overlap and out of gap timestamps',()=>{const old=[w('x',0,1)];assert.deepEqual(insertGapWords(old,[w('x',.5,1.5),w('y',2,4)],{start:1,end:3}),old);});
+test('low confidence and silence do not manufacture repeats',()=>{const words=[w('x',0,.5)];assert.deepEqual(credibleRecovery({segments:[{start:0,end:1,no_speech_prob:.9,avg_logprob:-.2}]},words),[]);assert.deepEqual(credibleRecovery({segments:[{start:0,end:1,no_speech_prob:.1,avg_logprob:-.2}]},words),words);});
+test('no gaps when continuous',()=>assert.deepEqual(gaps([w('x',0,1),w('x',1,2)],2),[]));

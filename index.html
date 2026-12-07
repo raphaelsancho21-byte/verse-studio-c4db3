@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VERSE Studio V45 — Editor de vídeo e letras</title>
+<link rel="stylesheet" href="/video.css">
+</head>
+<body>
+<header>
+<div class="brand">
+<span class="brandMark">V</span>
+<div>Verse <small>Studio · V45</small>
+</div>
+</div>
+<div class="project">
+<input id="projectName" aria-label="Nome do projeto" value="Projeto sem título">
+<small id="saveState">Novo projeto</small>
+</div>
+<nav>
+<button id="load" title="Biblioteca de projetos">Projetos</button>
+<button id="save">Salvar</button>
+<select id="exportFormat" aria-label="Formato de exportação"><option value="mp4">MP4</option><option value="webm">WebM</option></select>
+<button id="export" class="gold">Exportar <span>↗</span>
+</button>
+</nav>
+</header>
+<main class="workspace">
+<div class="rail" aria-label="Ferramentas do editor">
+<button data-section="media" title="Mídia">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<rect x="3" y="4" width="18" height="16" rx="2"/>
+<path d="m3 16 5-5 4 4 3-3 6 6"/>
+<circle cx="16" cy="8" r="1"/>
+</svg>
+<small>Mídia</small>
+</button>
+<button data-section="text" title="Modelos de letras">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<path d="M4 5h16M12 5v14M8 19h8"/>
+</svg>
+<small>Modelos</small>
+</button>
+<button data-section="ai" title="IA">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<path d="m12 2 2.7 7.3L22 12l-7.3 2.7L12 22l-2.7-7.3L2 12l7.3-2.7L12 2Z"/>
+</svg>
+<small>IA</small>
+</button>
+<button data-section="audio" title="Áudio">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<path d="M3 10v4m4-8v12m5-16v20m5-16v12m4-8v4"/>
+</svg>
+<small>Áudio</small>
+</button>
+<button data-section="mark" title="Marca-d’água">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<path d="M5 8V5h3m8 0h3v3m0 8v3h-3m-8 0H5v-3m3-4 3 3 5-6"/>
+</svg>
+<small>Marca</small>
+</button>
+<div class="railBottom">
+<a href="/lyrics.html" title="Abrir editor clássico">Clássico</a>
+</div>
+</div>
+<aside class="library">
+<div class="workspaceHeading">
+<h2 id="leftTitle">Modelos de letras</h2>
+<p id="leftDescription">Escolha um modelo para a prévia e as letras do projeto.</p>
+</div>
+<section data-left="media">
+<div class="tabs">
+<button data-filter="all" class="active">Tudo</button>
+<button data-filter="video">Vídeo</button>
+<button data-filter="audio">Áudio</button>
+<button data-filter="image">Imagem</button>
+</div>
+<label class="drop" id="drop">+ Importar arquivos<input id="files" type="file" multiple accept="video/*,audio/*,image/*">
+</label>
+<div id="assets">
+</div>
+<div class="emptyMedia" id="emptyMedia">Importe vídeos, músicas ou imagens para começar.</div>
+</section>
+<section data-left="text" hidden>
+<div class="modelTools">
+<button id="addText" class="wide primary">+ Adicionar texto</button>
+<label>Formato das letras<select id="globalLayout"><option value="single">Uma única linha (ajuste automático)</option><option value="wrap">Quebra de linha / modelo original</option></select></label>
+<label>Fonte do projeto<select id="globalFont">
+</select>
+</label>
+</div>
+<div class="as-card"><b>Sincronização das letras</b><label>Ajuste em ms <input id="syncMs" type="number" min="-2000" max="2000" step="10" value="150"></label><button id="syncAll" class="wide">Ajustar todas as letras</button><button id="syncClip" class="wide">Ajustar trecho selecionado</button><button id="syncAuto" class="wide">Detectar início vocal (experimental)</button><p class="muted">Positivo atrasa; negativo adianta. O ajuste não altera os cortes de frases.</p></div><div id="styles" class="styleGrid">
+</div><fieldset id="duoControls" hidden class="as-card"><b>Duo Color · personalização</b><label>Fundo A<input type="color" id="duo-a"></label><label>Fundo B<input type="color" id="duo-b"></label><label>Texto no fundo A<input type="color" id="duo-textA"></label><label>Texto no fundo B<input type="color" id="duo-textB"></label><label>Alternância<select id="duo-mode"><option value="phrase">Por frase</option><option value="word">Por palavra</option><option value="split">Fundo dividido</option><option value="beat">Pulso fixo (120 BPM)</option></select></label><label>Entrada<select id="duo-animation"><option value="fade">Fade</option><option value="pop">Pop</option><option value="slide">Slide</option></select></label><label>Alinhamento<select id="duo-align"><option value="center">Centro</option><option value="top">Topo</option><option value="bottom">Baixo</option></select></label></fieldset>
+<fieldset id="retroControls" hidden class="as-card"><b>Retro Contrast · personalização</b><label>Fundo A<input type="color" id="retro-a"></label><label>Fundo B<input type="color" id="retro-b"></label><label>Texto no fundo A<input type="color" id="retro-textA"></label><label>Texto no fundo B<input type="color" id="retro-textB"></label><p class="muted">Sem estrela. As cores funcionam como no Duo Color, aplicadas ao novo tema.</p></fieldset>
+</section>
+<section data-left="mark" hidden>
+<fieldset id="markControls">
+<label>Tipo<select id="markType">
+<option value="none">Desativada</option>
+<option value="text">Texto</option>
+<option value="image">Imagem ou logotipo</option>
+</select>
+</label>
+<div id="markTextOptions" hidden>
+<label>Texto da marca<input id="markText" type="text" maxlength="80" placeholder="@seuperfil">
+</label>
+<label>Cor<input id="markColor" type="color" value="#ffffff">
+</label>
+</div>
+<div id="markImageOptions" hidden>
+<label>Arquivo de imagem<input id="markFile" type="file" accept="image/png,image/jpeg,image/webp">
+</label>
+<p class="muted" id="markImageName">PNG, JPEG ou WebP até 3 MB.</p>
+<button id="removeMarkImage" type="button" hidden>Remover imagem</button>
+</div>
+<div id="markAppearance" hidden>
+<label>Posição<select id="markPosition">
+</select>
+</label>
+<label>Tamanho <output id="markSizeValue" for="markSize">
+</output>
+<input id="markSize" type="range" min="2" max="30" step="1">
+</label>
+<label>Opacidade <output id="markOpacityValue" for="markOpacity">
+</output>
+<input id="markOpacity" type="range" min="0" max="100" step="1">
+</label>
+</div>
+</fieldset>
+</section>
+</aside>
+<section class="preview">
+<div class="previewTop">
+<div class="monitorTitle">
+<b>Prévia</b>
+<span id="previewMode">Amostra do modelo</span>
+</div>
+<select id="ratio" aria-label="Proporção do vídeo">
+<option value="1920x1080">16:9</option>
+<option value="1080x1920">9:16</option>
+<option value="1080x1080">1:1</option>
+</select>
+</div>
+<div class="stage">
+<canvas id="canvas" width="1920" height="1080">
+</canvas>
+</div>
+<div class="transport">
+<span id="clock">00:00.00 / 00:00.00</span>
+<div class="playControls">
+<button id="start" title="Início">|◀</button>
+<button id="play" title="Reproduzir">▶</button>
+<button id="end" title="Fim">▶|</button>
+</div>
+<input id="seek" type="range" aria-label="Posição da reprodução" min="0" max="0" step=".01" value="0">
+</div>
+</section>
+<aside class="inspector">
+<div class="rightTabs">
+<button data-right-tab="ai" class="active">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<path d="m12 2 2.7 7.3L22 12l-7.3 2.7L12 22l-2.7-7.3L2 12l7.3-2.7L12 2Z"/>
+</svg> Assistente</button>
+<button data-right-tab="props">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<path d="M4 7h16M4 17h16"/>
+<circle cx="9" cy="7" r="3" fill="currentColor"/>
+<circle cx="15" cy="17" r="3" fill="currentColor"/>
+</svg> Ajustes</button>
+</div>
+<section data-right="ai">
+<div class="assistantIntro">
+<h2>Letras sincronizadas</h2>
+</div>
+<div class="aiCard">
+<h3>Reconhecer sua música</h3>
+<p>Use a faixa da timeline para gerar trechos com tempo por palavra.</p>
+<label>Modo de reconhecimento<select id="recognitionMode">
+<option value="fast">Rápido — Whisper Turbo</option>
+<option value="normal">Alta precisão — Whisper Large V3</option>
+<option value="musical">Musical avançado — duas análises</option>
+</select>
+</label>
+<label>Comprimento das frases<select id="phraseMode"><option value="full">Segmentação semântica universal (IA)</option><option value="short">Trechos curtos (V23)</option></select></label>
+<button id="lyrics" class="wide primary">Gerar letras da faixa</button>
+<button id="reviseLyrics" class="wide">Revisar ortografia</button>
+<div class="referenceCard"><h3>Buscar letra original · LRCLIB</h3><p>Busque pelo nome e artista. Use a letra sincronizada mesmo sem transcrição.</p><label>Música / artista<input id="lrcQuery" placeholder="Nome da música e artista"></label><button id="lrcSearch" class="wide">Buscar letra</button><select id="lrcResults" aria-label="Resultados da busca"><option value="">Nenhuma música selecionada</option></select><button id="lrcCopy" class="wide">Copiar letra para referência</button><label>Início do trecho na música original (s)<input id="lrcOrigin" type="number" min="0" step="0.1" value="0"></label><label>Velocidade do áudio em relação ao original<input id="lrcSpeed" type="number" min="0.25" max="4" step="0.01" value="1"></label><button id="lrcApply" class="wide primary">Criar timeline pela letra sincronizada</button><p id="lrcStatus" class="muted" role="status">Selecione a faixa de áudio. Tempos por palavra estimados; ajuste início e velocidade para remixes.</p></div>
+<div class="referenceCard">
+<h3>Corrigir com letra de referência</h3>
+<p>Gere as letras primeiro. Cole a letra correta do trecho usado, incluindo todas as repetições. Se houver várias faixas, selecione o áudio ou uma letra vinculada.</p>
+<label for="referenceLyrics">Letra correta</label>
+<textarea id="referenceLyrics" rows="6" placeholder="Cole a letra correta aqui…"></textarea>
+<button id="referenceApply" class="wide primary">Corrigir e reajustar timeline com IA</button>
+<p id="referenceStatus" class="muted" role="status" aria-live="polite">Pronto para corrigir.</p>
+</div>
+<progress id="recognitionProgress" max="4" value="0">
+</progress>
+<p id="recognitionStage" class="muted" aria-live="polite">Pronto para reconhecer.</p>
+<label>Idioma<select id="lang">
+<option value="">Automático</option>
+<option value="pt">Português</option>
+<option value="en">Inglês</option>
+<option value="es">Espanhol</option>
+<option value="fr">Francês</option>
+<option value="ko">Coreano</option>
+<option value="ja">Japonês</option>
+<option value="zh">Chinês</option>
+<option value="de">Alemão</option>
+<option value="it">Italiano</option>
+<option value="ru">Russo</option>
+<option value="ar">Árabe</option>
+<option value="hi">Hindi</option>
+<option value="tr">Turco</option>
+<option value="nl">Holandês</option>
+<option value="pl">Polonês</option>
+<option value="sv">Sueco</option>
+<option value="uk">Ucraniano</option>
+<option value="id">Indonésio</option>
+<option value="th">Tailandês</option>
+<option value="vi">Vietnamita</option>
+<option value="ro">Romeno</option>
+<option value="el">Grego</option>
+</select>
+</label>
+<label>Chave Groq<input id="apiKey" type="password" autocomplete="off" placeholder="Sua chave pessoal">
+</label>
+<button id="saveKey" class="wide">Salvar chave</button>
+</div>
+<div class="aiCard" style="margin-top:12px">
+<h3>Traduzir letras</h3>
+<p>Troque o idioma do texto, sem alterar a música ou a duração dos trechos.</p>
+<label>Idioma de destino<select id="translationLanguage">
+<option value="pt-BR">Português (Brasil)</option>
+<option value="en">Inglês</option>
+<option value="es">Espanhol</option>
+<option value="fr">Francês</option>
+<option value="ko">Coreano</option>
+<option value="ja">Japonês</option>
+<option value="de">Alemão</option>
+<option value="it">Italiano</option>
+<option value="ru">Russo</option>
+<option value="zh">Chinês (simplificado)</option>
+</select>
+</label>
+<button id="translateLyrics" class="wide gold">Traduzir todas as letras</button>
+<button id="restoreLyrics" class="wide secondaryAction">Restaurar letras originais</button>
+</div>
+<button id="openStyles" class="wide secondaryAction">Abrir modelos de letras</button>
+<div id="aiFeedback" aria-live="polite">
+</div>
+</section>
+<section data-right="props" hidden>
+<div class="workspaceHeading">
+<h2 id="selection">Nenhum clipe</h2>
+<div id="properties">
+</div>
+</div>
+</section>
+<section data-right="audio" hidden><div class="workspaceHeading"><h2>Audio Studio</h2><p class="muted">Selecione uma faixa de áudio na timeline.</p></div><button id="asImport" class="wide">＋ Importar áudio</button><div class="as-card"><span class="eyebrow">PRESETS</span><div class="as-presets"><button data-as="normal">Original</button><button data-as="slow">Slowed</button><button data-as="sped">Speed up</button><button data-as="night">Nightcore</button><button data-as="deep">Deep</button><button data-as="space">Slowed + Echo</button></div></div><div class="as-card" id="asControls"><span class="eyebrow">MOTION & TONE</span></div><div class="as-card"><span class="eyebrow">PRÉVIA PROCESSADA</span><p class="muted" id="asInfo">Importe uma música para começar.</p><audio id="asPlayer" controls preload="metadata" style="width:100%"></audio><button id="asPreview" class="full">Gerar prévia</button><label>Sincronizar letras<select id="asLyricSync"><option value="auto">Automático (recomendado)</option><option value="range">Todas as letras no intervalo</option><option value="linked">Somente letras vinculadas</option><option value="off">Não ajustar letras</option></select></label><button id="audioApply" class="primary full">Aplicar à timeline</button><button id="asDownload" class="full">Exportar áudio MP3</button><button id="asReset" class="full">Restaurar controles</button><p class="muted">O processamento usa FFmpeg, sem consumir a Groq. Aplicar altera a faixa atual; os tempos das letras são recalculados. A edição pode ser desfeita com Ctrl+Z.</p><p class="muted" id="asStatus" role="status"></p></div></section>
+</aside>
+<section class="timeline">
+<div class="timelineTop">
+<div>
+<b>Timeline</b>
+<button id="split">Dividir</button>
+<button id="delete">Excluir</button>
+<button id="undo" title="Desfazer" aria-label="Desfazer">↶</button>
+<button id="redo" title="Refazer" aria-label="Refazer">↷</button>
+<button id="snap" class="active" aria-pressed="true">Ímã</button>
+</div>
+<div>
+<label>Zoom <input id="zoom" type="range" min="20" max="180" value="65">
+</label>
+</div>
+</div>
+<div id="scroll">
+<div id="tracks">
+<div class="ruler" id="ruler">
+</div>
+<div id="lanes">
+</div>
+<div id="cursor">
+</div>
+</div>
+</div>
+<div id="status" role="status">Importe uma mídia ou adicione texto para começar.</div>
+</section>
+</main>
+<dialog id="projectsDialog"><h2>Meus projetos</h2><p>Composições e arquivos de mídia salvos neste navegador. Não é necessário importar o áudio novamente.</p><div class="projectActions"><button id="newProject" class="primary">+ Novo projeto</button><button id="legacyProject">Importar JSON antigo</button><button id="backupProject">Exportar JSON</button><button id="closeProjects">Fechar</button></div><div id="projectList"></div></dialog>
+<input type="file" id="projectFile" accept=".json" hidden>
+<script type="module" src="/video.js">
+</script>
+</body>
+</html>
