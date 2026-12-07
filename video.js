@@ -175,8 +175,8 @@ $('lyrics').onclick=async()=>{
  else{
  progress(1,'Preparando áudio com FFmpeg nativo…');
  let f;
- try{let r=await fetch('/api/local-audio?'+new URLSearchParams({start:String(c.in),duration:String(c.duration)}),{method:'POST',headers:{'X-Verse-Local':'1','Content-Type':'application/octet-stream'},body:a.file});if(!r.ok||!r.headers.get('content-type')?.includes('audio/mpeg'))throw Error('FFmpeg local indisponível');f=new File([await r.blob()],'verse.mp3',{type:'audio/mpeg'});}
- catch(e){progress(1,'FFmpeg nativo indisponível; usando versão do navegador…');const {processAudio}=await import('./web.js');f=await processAudio(a.file,['-ss',String(c.in),'-t',String(c.duration)],{mono:true,bitrate:'64k'});}
+ try{let r=await fetch('/api/local-audio?'+new URLSearchParams({start:String(c.in),duration:String(c.duration)}),{method:'POST',headers:{'X-Verse-Local':'1','Content-Type':'application/octet-stream'},body:a.file,signal:AbortSignal.timeout(135000)});if(!r.ok||!r.headers.get('content-type')?.includes('audio/mpeg')){let detail='FFmpeg local indisponível';try{detail=(await r.json()).error||detail}catch{}const e=Error(detail);e.nativeStatus=r.status;throw e;}f=new File([await r.blob()],'verse.mp3',{type:'audio/mpeg'});}
+ catch(e){if(e.nativeStatus&&e.nativeStatus!==503&&e.nativeStatus!==404)throw e;progress(1,'FFmpeg local: '+e.message+'; usando versão do navegador…');const {processAudio}=await import('./web.js');f=await processAudio(a.file,['-ss',String(c.in),'-t',String(c.duration)],{mono:true,bitrate:'64k'});}
  progress(2,'Enviando áudio e aguardando reconhecimento Groq…');
  let r=await webFetch('/api/transcribe',{body:f,onStage:message=>progress(2,message),headers:{'X-Verse-Language':lang,'X-Verse-Mode':mode,'X-Verse-Prepared':'1','X-Verse-Phrases':phrases}});j=await r.json();if(!r.ok)throw Error(j.error);
  if(!j.warning)transcriptionCache.set(key,j);if(transcriptionCache.size>20)transcriptionCache.delete(transcriptionCache.keys().next().value);
@@ -404,8 +404,10 @@ $('lrcSearch').onclick=async()=>{
 };
 $('lrcCopy').onclick=()=>{acousticText.value=referenceFor(selectedLrc())||acousticText.value;acousticText.focus();};
 $('lrcApply').textContent='Sincronizar pela voz';
-const localCheck=$('localAlignCheck'),localState=$('localAlignState');
-async function checkLocalAlign(){localCheck.disabled=true;localState.textContent='Verificando instalação…';try{const r=await fetch('/api/local-align-status');const d=await r.json();localState.textContent=d.ready?'Alinhador e FFmpeg disponíveis.':d.error||'Instalação incompleta.';localState.dataset.state=d.ready?'ready':'error';return d.ready;}catch{localState.textContent='Servidor local indisponível.';localState.dataset.state='error';return false;}finally{localCheck.disabled=false;}}
+const localCheck=$('localAlignCheck'),localState=$('localAlignState'),cancelAlign=$('cancelAlign');
+let alignController=null;
+cancelAlign.onclick=()=>{alignController?.abort();lrcStatus('Cancelando sincronização…');};
+async function checkLocalAlign(){localCheck.disabled=true;localState.textContent='Verificando instalação…';try{const r=await fetch('/api/local-align-status',{signal:AbortSignal.timeout(30000)});const d=await r.json();localState.textContent=d.ready?'Instalação confirmada; FFmpeg disponível.':d.error||'Instalação incompleta.';localState.dataset.state=d.ready?'ready':'error';return d.ready;}catch{localState.textContent='Servidor local indisponível.';localState.dataset.state='error';return false;}finally{localCheck.disabled=false;}}
 localCheck.onclick=checkLocalAlign;
 $('lrcApply').onclick=async()=>{
  if(projectBusy||workBusy()||lrcAutomaticBusy)return;
@@ -416,13 +418,13 @@ $('lrcApply').onclick=async()=>{
  const reference=acousticText.value.trim()||referenceFor(selectedLrc());
  if(!reference.trim())return lrcStatus('Busque a música no LRCLIB ou cole a letra de referência.');
  if(clips.some(t=>t.lyricSource===c.id)&&!confirm('Substituir as letras vinculadas apenas se a nova sincronização for aprovada?'))return;
- const before=JSON.stringify(c),check=()=>{if(projectBusy||recording||!clips.includes(c)||JSON.stringify(c)!==before)throw Error('O clipe mudou durante a análise. Nenhuma letra substituída.');};
- lrcAutomaticBusy=true;$('lrcApply').disabled=true;$('lrcSearch').disabled=true;$('lrcResults').disabled=true;pause();
+ const before=JSON.stringify(c),check=()=>{if(alignController?.signal.aborted)throw Error('Sincronização cancelada.');if(projectBusy||recording||!clips.includes(c)||JSON.stringify(c)!==before)throw Error('O clipe mudou durante a análise. Nenhuma letra substituída.');};
+ alignController=new AbortController();const controller=alignController;cancelAlign.hidden=false;lrcAutomaticBusy=true;$('lrcApply').disabled=true;$('lrcSearch').disabled=true;$('lrcResults').disabled=true;pause();
  try{
  if(!await checkLocalAlign())throw Error(localState.textContent);check();
- lrcStatus('1/3 · Analisando os sons da voz no áudio local. O primeiro uso pode baixar o modelo.');
+ lrcStatus('1/3 · Analisando os sons da voz no áudio local. O modelo já deve estar instalado.');
  const q=new URLSearchParams({start:String(c.in||0),duration:String(c.duration),mode:'emissions'});
- const ar=await fetch('/api/local-align?'+q,{method:'POST',headers:{'X-Verse-Local':'1','Content-Type':'application/octet-stream'},body:a.file,signal:AbortSignal.timeout(1030000)});
+ const ar=await fetch('/api/local-align?'+q,{method:'POST',headers:{'X-Verse-Local':'1','Content-Type':'application/octet-stream'},body:a.file,signal:AbortSignal.any([controller.signal,AbortSignal.timeout(435000)])});
  const data=await ar.json();if(!ar.ok)throw Error('Alinhador local: '+(data.error||'HTTP '+ar.status));
  check();lrcStatus('2/3 · Localizando o trecho cantado na letra de referência...');
  const match=locateAcousticExcerpt(reference,data),words=validatedWords(match.words,c.duration);
@@ -441,9 +443,9 @@ $('lrcApply').onclick=async()=>{
  check();pause();checkpoint();clips=clips.filter(t=>t.lyricSource!==c.id);
  for(const l of lines){const t=addText(l.text,c.start+l.start,l.end-l.start);t.lyricSource=c.id;t.words=l.words.map(w=>({...w,start:w.start-l.start,end:w.end-l.start}));}
  render();lrcStatus('Trecho sincronizado pela voz: '+words.length+' palavras. Confira a prévia.');
- }catch(e){lrcStatus(e.message);}finally{lrcAutomaticBusy=false;$('lrcApply').disabled=false;$('lrcSearch').disabled=false;$('lrcResults').disabled=false;}
+ }catch(e){lrcStatus(controller.signal.aborted?'Sincronização cancelada. Nenhuma letra alterada.':e.message);}finally{alignController=null;cancelAlign.hidden=true;lrcAutomaticBusy=false;$('lrcApply').disabled=false;$('lrcSearch').disabled=false;$('lrcResults').disabled=false;}
 };
 
 design.sync();
 render();
-listProjects().then(items=>{if(items.length&&!assets.length&&!clips.length&&!projectId&&!$('projectsDialog').open){showProjects().then(()=>{if(!assets.length&&!clips.length&&!projectId&&!$('projectsDialog').open)$('projectsDialog').showModal();}).catch(e=>say(e.message));}}).catch(e=>say('Armazenamento local indisponível: '+e.message));
+// Project library opens on demand; do not scan saved compositions at startup.
