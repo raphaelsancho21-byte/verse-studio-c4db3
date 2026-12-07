@@ -21,22 +21,35 @@ export function parseGeminiWords(raw,duration,transcript='',short=false){
  if(short){for(let i=0;i<words.length;i+=4)groups.push({words:words.slice(i,i+4)});}
  return {lines:makeTimedGroups(words,groups),provider:'Gemini 3.8 Flash',warning:same?'':'O texto da segunda análise difere da primeira; confira a prévia.',transcript};
 }
-async function encode(file){const bytes=new Uint8Array(await file.arrayBuffer());if(!bytes.length||bytes.length>12*1024*1024)throw Error('Use um trecho de áudio de até 12 MB.');let s='';for(let i=0;i<bytes.length;i+=32768)s+=String.fromCharCode(...bytes.subarray(i,i+32768));return btoa(s);}
+const firstPassCache=new Map();
+const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+export async function requestWith503Retry(send,{onRetry=()=>{},wait=sleep,delays=[3000,6000]}={}){
+ for(let attempt=0;;attempt++){
+  const response=await send();
+  if(response.status!==503||attempt>=delays.length)return response;
+  onRetry(attempt+1,delays[attempt]);
+  await wait(delays[attempt]);
+ }
+}
+async function encode(file){const bytes=new Uint8Array(await file.arrayBuffer());if(!bytes.length||bytes.length>12*1024*1024)throw Error('Use um trecho de áudio de até 12 MB.');let s='';for(let i=0;i<bytes.length;i+=32768)s+=String.fromCharCode(...bytes.subarray(i,i+32768));const digest=await crypto.subtle.digest('SHA-256',bytes);return {data:btoa(s),hash:Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('')};}
 export async function geminiLyrics(file,{key,duration,lang,phrases,onStage=()=>{},request=fetch}){
  if(!key)throw Error('Salve uma chave Gemini no painel IA.');
  if(!Number.isFinite(duration)||duration<=0)throw Error('Duração inválida.');
- const audio={inlineData:{mimeType:'audio/mpeg',data:await encode(file)}};
+ const encoded=await encode(file),cacheKey=MODEL+'|'+(lang||'')+'|'+encoded.hash;
+ const audio={inlineData:{mimeType:'audio/mpeg',data:encoded.data}};
  const user={role:'user',parts:[audio,{text:FIRST_PROMPT+(lang?'\nIdioma solicitado: '+lang+'.':'')}]};
- async function call(contents,generationConfig){
-  const r=await request('https://generativelanguage.googleapis.com/v1beta/models/'+MODEL+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents,generationConfig}),signal:AbortSignal.timeout(180000)});
+ async function call(contents,generationConfig,stage){
+  const r=await requestWith503Retry(()=>request('https://generativelanguage.googleapis.com/v1beta/models/'+MODEL+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents,generationConfig}),signal:AbortSignal.timeout(180000)}),{onRetry:(n,ms)=>onStage(stage+' · Google ocupado. Nova tentativa '+n+'/2 em '+ms/1000+' s…')});
+  if(r.status===503)throw Error('Gemini temporariamente sobrecarregado (503). Tente novamente mais tarde. A etapa concluída será reaproveitada nesta aba.');
   const j=await r.json();if(!r.ok)throw Error('Gemini HTTP '+r.status+': '+(j.error?.message||'Falha na API.'));
   const candidate=j.candidates?.[0],parts=candidate?.content?.parts||[],result=parts.filter(p=>!p.thought&&typeof p.text==='string').map(p=>p.text).join('').trim();
   if(!result||candidate.finishReason!=='STOP')throw Error('Gemini não concluiu a análise ('+(candidate?.finishReason||j.promptFeedback?.blockReason||'sem resultado')+').');
   return {result,content:candidate.content};
  }
- onStage('Gemini 3.8 Flash · reconhecendo a letra…');
- const first=await call([user],{maxOutputTokens:8192});
+ let first=firstPassCache.get(cacheKey);
+ if(!first){onStage('Gemini 3.8 Flash · reconhecendo a letra…');first=await call([user],{maxOutputTokens:8192},'Reconhecimento');firstPassCache.set(cacheKey,first);if(firstPassCache.size>8)firstPassCache.delete(firstPassCache.keys().next().value);}
+ else onStage('Letra reconhecida em cache · retomando sincronização…');
  onStage('Gemini 3.8 Flash · localizando cada palavra…');
- const second=await call([user,first.content,{role:'user',parts:[{text:SECOND_PROMPT+'\nO recorte dura '+duration.toFixed(3)+' segundos. Os tempos começam em zero e não podem ultrapassar essa duração.'}]}],{responseMimeType:'application/json',responseSchema:schema,maxOutputTokens:32768});
+ const second=await call([user,first.content,{role:'user',parts:[{text:SECOND_PROMPT+'\nO recorte dura '+duration.toFixed(3)+' segundos. Os tempos começam em zero e não podem ultrapassar essa duração.'}]}],{responseMimeType:'application/json',responseSchema:schema,maxOutputTokens:32768},'Sincronização');
  return parseGeminiWords(second.result,duration,first.result,phrases==='short');
 }
