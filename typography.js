@@ -82,6 +82,9 @@ export function paintLyrics(ctx, clip, w, h, elapsed) {
   if (!words.length) return;
   const timed = Array.isArray(clip.words) && clip.words.length === words.length
     && clip.words.every((word, i) => Number.isFinite(word.start) && (!i || word.start >= clip.words[i-1].start));
+  // Imported subtitle cues have exact phrase boundaries, not measured word times.
+  // Legacy estimated timings must never masquerade as real vocal timing.
+  if (clip.subtitleFile) clip = {...clip, captionTiming:'cue'};
   const wordStart = i => clip.captionTiming==='cue'?0:timed ? Math.max(0, clip.words[i].start) : i * clip.duration / words.length;
   const current = words.findLastIndex((_, i) => wordStart(i) <= elapsed);
   if (current < 0 && !['duo','retro'].includes(style)) return;
