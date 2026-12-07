@@ -1,5 +1,3 @@
-import {locateAcousticExcerpt} from './acoustic-excerpt.js';
-import {validatedWords,makeTimedGroups} from './sync-validation.js';
 import {parseLrc} from './lrc-sync.js';
 import {listProjects,saveProject,openProject,deleteProject} from './projects.js';
 import {retimeLyrics} from './lyric-retime.js';
@@ -170,24 +168,24 @@ $('lyrics').onclick=async()=>{
  let c=chosen();if(!asset(c?.asset)||asset(c.asset)?.kind==='image')c=clips.find(x=>x.lane.startsWith('audio'))||clips.find(x=>asset(x.asset)?.kind==='video');
  let a=asset(c?.asset);if(recording||!a||a.kind==='image')return say('Adicione áudio ou vídeo à timeline.');
  let b=$('lyrics');if(b.disabled)return;b.disabled=true;pause();
- const original={id:c.id,asset:c.asset,start:c.start,in:c.in,duration:c.duration},lang=$('lang').value,mode=$('recognitionMode').value,phrases=$('phraseMode').value;
- const songQuery=$('lrcQuery').value.trim();const key=JSON.stringify([a.id,c.in,c.duration,lang,mode,phrases,songQuery]);
+ const original={id:c.id,asset:c.asset,start:c.start,in:c.in,duration:c.duration},lang=$('lang').value,mode='cloud',phrases=$('phraseMode').value;
+ const songQuery=$('lrcQuery').value.trim(),reference=acousticText.value.trim();const key=JSON.stringify([a.id,c.in,c.duration,lang,mode,phrases,songQuery,reference]);
  try{
  let j=transcriptionCache.get(key);
  if(j){progress(3,'Usando transcrição em cache…');}
  else{
  progress(1,'Preparando áudio com FFmpeg nativo…');
  let f;
- try{let r=await fetch('/api/local-audio?'+new URLSearchParams({start:String(c.in),duration:String(c.duration),channel:mode==='voices'?'stereo':'mono'}),{method:'POST',headers:{'X-Verse-Local':'1','Content-Type':'application/octet-stream'},body:a.file,signal:AbortSignal.timeout(135000)});if(!r.ok||!r.headers.get('content-type')?.includes('audio/mpeg')){let detail='FFmpeg local indisponível';try{detail=(await r.json()).error||detail}catch{}const e=Error(detail);e.nativeStatus=r.status;throw e;}f=new File([await r.blob()],'verse.mp3',{type:'audio/mpeg'});}
- catch(e){if(e.nativeStatus&&e.nativeStatus!==503&&e.nativeStatus!==404)throw e;progress(1,'FFmpeg local: '+e.message+'; usando versão do navegador…');const {processAudio}=await import('./web.js');f=await processAudio(a.file,['-ss',String(c.in),'-t',String(c.duration)],{mono:mode!=='voices',stereo:mode==='voices',bitrate:mode==='voices'?'128k':'64k'});}
- progress(2,'Enviando áudio e aguardando reconhecimento Groq…');
- let r=await webFetch('/api/transcribe',{body:f,context:{name:a.name,query:songQuery},onStage:message=>progress(2,message),headers:{'X-Verse-Language':lang,'X-Verse-Mode':mode,'X-Verse-Prepared':'1','X-Verse-Phrases':phrases}});j=await r.json();if(!r.ok)throw Error(j.error);
+ try{let r=await fetch('/api/local-audio?'+new URLSearchParams({start:String(c.in),duration:String(c.duration),channel:'stereo'}),{method:'POST',headers:{'X-Verse-Local':'1','Content-Type':'application/octet-stream'},body:a.file,signal:AbortSignal.timeout(135000)});if(!r.ok||!r.headers.get('content-type')?.includes('audio/mpeg')){let detail='FFmpeg local indisponível';try{detail=(await r.json()).error||detail}catch{}const e=Error(detail);e.nativeStatus=r.status;throw e;}f=new File([await r.blob()],'verse.mp3',{type:'audio/mpeg'});}
+ catch(e){throw Error('FFmpeg nativo: '+e.message+'. Nenhuma letra foi alterada.');}
+ progress(2,'Iniciando motor musical na nuvem…');
+ let r=await webFetch('/api/transcribe',{body:f,context:{name:a.name,query:songQuery,reference,duration:c.duration},onStage:message=>progress(2,message),headers:{'X-Verse-Language':lang,'X-Verse-Mode':mode,'X-Verse-Prepared':'1','X-Verse-Phrases':phrases}});j=await r.json();if(!r.ok)throw Error(j.error);
  if(!j.warning)transcriptionCache.set(key,j);if(transcriptionCache.size>20)transcriptionCache.delete(transcriptionCache.keys().next().value);
  }
  if(recording||!clips.includes(c)||Object.keys(original).some(k=>c[k]!==original[k]))throw Error('O clipe mudou durante o reconhecimento. Tente novamente.');
  progress(3,'Montando letras sincronizadas…');pause();checkpoint();clips=clips.filter(x=>x.lyricSource!==c.id);
  for(let l of j.lines){let start=Math.max(0,l.start),end=Math.min(c.duration,l.end);if(end>start){let t=addText(l.text,c.start+start,end-start);t.lyricSource=c.id;t.words=(l.words||[]).map(w=>({...w,start:w.start-start,end:w.end-start}));if(mode==='voices'&&j.lines.some(q=>q.voice===2)){t.voice=l.voice||1;t.y=t.voice===2?16:-16;t.scale=.82;}}}
- render();progress(4,j.lines.length+' trechos gerados.'+(j.reference?' Referência LRCLIB: '+j.reference.title+' — '+j.reference.artist+'.':'')+(j.warning?' '+j.warning:''));
+ render();progress(4,j.lines.length+' trechos gerados · '+(j.provider||'IA')+'.'+(j.reference?' Referência LRCLIB: '+j.reference.title+' — '+j.reference.artist+'.':'')+(j.warning?' '+j.warning:''));
  }catch(e){progress(0,e.message);}finally{b.disabled=false;}
 };
 $('export').onclick=async()=>{
@@ -406,48 +404,15 @@ $('lrcSearch').onclick=async()=>{
  }catch(e){lrcStatus(e.message);}finally{btn.disabled=false;}
 };
 $('lrcCopy').onclick=()=>{acousticText.value=referenceFor(selectedLrc())||acousticText.value;acousticText.focus();};
-$('lrcApply').textContent='Sincronizar pela voz';
-const localCheck=$('localAlignCheck'),localState=$('localAlignState'),cancelAlign=$('cancelAlign');
-let alignController=null;
-cancelAlign.onclick=()=>{alignController?.abort();lrcStatus('Cancelando sincronização…');};
-async function checkLocalAlign(){localCheck.disabled=true;localState.textContent='Verificando instalação…';try{const r=await fetch('/api/local-align-status',{signal:AbortSignal.timeout(30000)});const d=await r.json();localState.textContent=d.ready?'Instalação confirmada; FFmpeg disponível.':d.error||'Instalação incompleta.';localState.dataset.state=d.ready?'ready':'error';return d.ready;}catch{localState.textContent='Servidor local indisponível.';localState.dataset.state='error';return false;}finally{localCheck.disabled=false;}}
-localCheck.onclick=checkLocalAlign;
-$('lrcApply').onclick=async()=>{
- if(projectBusy||workBusy()||lrcAutomaticBusy)return;
- const eligible=clips.filter(t=>['audio','video'].includes(asset(t.asset)?.kind));
- const c=eligible.includes(chosen())?chosen():eligible.length===1?eligible[0]:null,a=c&&asset(c.asset);
- if(!c||!a?.file)return lrcStatus('Selecione o clipe de áudio ou vídeo na timeline.');
- if(c.duration>90)return lrcStatus('A busca acústica local suporta clipes de até 90 segundos.');
- const reference=acousticText.value.trim()||referenceFor(selectedLrc());
- if(!reference.trim())return lrcStatus('Busque a música no LRCLIB ou cole a letra de referência.');
- if(clips.some(t=>t.lyricSource===c.id)&&!confirm('Substituir as letras vinculadas apenas se a nova sincronização for aprovada?'))return;
- const before=JSON.stringify(c),check=()=>{if(alignController?.signal.aborted)throw Error('Sincronização cancelada.');if(projectBusy||recording||!clips.includes(c)||JSON.stringify(c)!==before)throw Error('O clipe mudou durante a análise. Nenhuma letra substituída.');};
- alignController=new AbortController();const controller=alignController;cancelAlign.hidden=false;lrcAutomaticBusy=true;$('lrcApply').disabled=true;$('lrcSearch').disabled=true;$('lrcResults').disabled=true;pause();
- try{
- if(!await checkLocalAlign())throw Error(localState.textContent);check();
- lrcStatus('1/3 · Analisando os sons da voz no áudio local. O modelo já deve estar instalado.');
- const q=new URLSearchParams({start:String(c.in||0),duration:String(c.duration),mode:'emissions'});
- const ar=await fetch('/api/local-align?'+q,{method:'POST',headers:{'X-Verse-Local':'1','Content-Type':'application/octet-stream'},body:a.file,signal:AbortSignal.any([controller.signal,AbortSignal.timeout(435000)])});
- const data=await ar.json();if(!ar.ok)throw Error('Alinhador local: '+(data.error||'HTTP '+ar.status));
- check();lrcStatus('2/3 · Localizando o trecho cantado na letra de referência...');
- const match=locateAcousticExcerpt(reference,data),words=validatedWords(match.words,c.duration);
- 
- lrcStatus('3/3 · Organizando as frases sem alterar os tempos...');
- let lines;
- try{
- const sr=await webFetch('/api/segment-timed',{body:JSON.stringify({words})}),seg=await sr.json();
- if(!sr.ok||!seg.lines?.length)throw Error('Segmentação indisponível');
- const flat=seg.lines.flatMap(l=>l.words||[]);
- if(flat.length!==words.length||flat.some((w,i)=>w.text!==words[i].text||w.start!==words[i].start||w.end!==words[i].end))throw Error('Segmentação alterou os tempos');
- lines=seg.lines;
- }catch{lines=[];}
- lines=makeTimedGroups(words,lines);
- if(!lines.length)throw Error('Nenhuma frase válida.');
- check();pause();checkpoint();clips=clips.filter(t=>t.lyricSource!==c.id);
- for(const l of lines){const t=addText(l.text,c.start+l.start,l.end-l.start);t.lyricSource=c.id;t.words=l.words.map(w=>({...w,start:w.start-l.start,end:w.end-l.start}));}
- render();lrcStatus('Trecho sincronizado pela voz: '+words.length+' palavras. Confira a prévia.');
- }catch(e){lrcStatus(controller.signal.aborted?'Sincronização cancelada. Nenhuma letra alterada.':e.message);}finally{alignController=null;cancelAlign.hidden=true;lrcAutomaticBusy=false;$('lrcApply').disabled=false;$('lrcSearch').disabled=false;$('lrcResults').disabled=false;}
+
+$('saveCloudKeys').onclick=()=>{
+ const keys=[['auddKey','verse.audd.key'],['elevenKey','verse.eleven.key']];
+ for(const [id,name] of keys){const value=$(id).value.trim();if(value){localStorage.setItem(name,value);$(id).value='';}}
+ transcriptionCache.clear();refreshCloudKeys();say('Integrações salvas neste navegador.');
 };
+function refreshCloudKeys(){$('cloudKeyStatus').textContent='AudD: '+(localStorage.getItem('verse.audd.key')?'configurado':'opcional')+' · ElevenLabs: '+(localStorage.getItem('verse.eleven.key')?'configurado':'opcional');}
+$('clearCloudKeys').onclick=()=>{localStorage.removeItem('verse.audd.key');localStorage.removeItem('verse.eleven.key');transcriptionCache.clear();refreshCloudKeys();};
+refreshCloudKeys();
 
 design.sync();
 render();
