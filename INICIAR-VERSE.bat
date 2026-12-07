@@ -35,5 +35,5 @@ if errorlevel 1 (
 )
 echo Abrindo VERSE Studio no navegador. A porta usada aparece abaixo.
 echo Mantenha esta janela aberta enquanto usa o editor.
-call npm run dev -- --open
+call node node_modules\vite\bin\vite.js --open
 pause
