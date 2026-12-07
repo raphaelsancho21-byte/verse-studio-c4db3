@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>VERSE Studio V51.1 RC — Editor de vídeo e letras</title>
+<title>VERSE Studio V52 RC — Editor de vídeo e letras</title>
 <link rel="stylesheet" href="/video.css">
 <link rel="stylesheet" href="/midnight.css">
 </head>
@@ -11,7 +11,7 @@
 <header>
 <div class="brand">
 <span class="brandMark">V</span>
-<div>Verse <small>Studio · V51.1 RC</small>
+<div>Verse <small>Studio · V52 RC</small>
 </div>
 </div>
 <div class="project">
@@ -178,7 +178,7 @@
 <div class="aiCard">
 <h3>Reconhecer sua música</h3>
 <p>Use a faixa da timeline para gerar trechos com tempo por palavra.</p>
-<p class="muted">Motor musical V50 · reconhecimento e alinhamento na nuvem, sem Python.</p>
+<label>Motor de reconhecimento<select id="recognitionEngine"><option value="gemini">Gemini 3.8 Flash · experimental</option><option value="cloud">Motor anterior (Groq / Scribe)</option></select></label><label>Chave Gemini<input id="geminiKey" type="password" autocomplete="off" placeholder="Chave do Google AI Studio"></label><button id="saveGeminiKey" class="wide">Salvar chave Gemini</button><p id="geminiKeyStatus" class="muted"></p><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Obter chave Gemini</a><p class="muted">Gemini analisa o áudio em duas etapas, sem Whisper ou LRCLIB. Envia o recorte ao Google; sujeito aos limites e preços da sua conta. Os tempos são estimados pela IA.</p>
 <label>Comprimento das frases<select id="phraseMode"><option value="full">Segmentação semântica universal (IA)</option><option value="short">Trechos curtos (V23)</option></select></label>
 <button id="lyrics" class="wide primary">Gerar letras com IA</button>
 <button id="reviseLyrics" class="wide">Revisar ortografia</button>
