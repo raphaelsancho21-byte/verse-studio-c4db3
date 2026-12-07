@@ -41,3 +41,20 @@ export function mergeWindowWords(base,candidates,duration){
  }
  return out.sort((a,b)=>a.start-b.start);
 }
+
+// Replace a collapsed repeated phrase only when an independently recognized window
+// contains the phrase twice, with distinct timestamps and a compatible primary observation.
+export function restoreRepeatedWindow(base,candidates,duration){
+ const clean=candidates.filter(w=>norm(w.text)&&Number.isFinite(w.start)&&Number.isFinite(w.end)&&w.start>=0&&w.end>w.start&&w.end<=duration+.08).sort((a,b)=>a.start-b.start);
+ const tokens=clean.map(w=>norm(w.text));let result=base;
+ for(let i=0;i<tokens.length;i++)for(let n=2;n<=8&&i+2*n<=tokens.length;n++){
+  if(tokens.slice(i,i+n).join(' ')!==tokens.slice(i+n,i+2*n).join(' '))continue;
+  const span=clean.slice(i,i+2*n),start=span[0].start,end=span.at(-1).end;
+  if(span.some((w,k)=>k&&w.start<span[k-1].end-.025))continue;
+  const inside=result.filter(w=>w.start>=start-.12&&w.end<=end+.12);
+  if(inside.length!==n||inside.map(w=>norm(w.text)).join(' ')!==tokens.slice(i,i+n).join(' '))continue;
+  if(result.some(w=>!inside.includes(w)&&Math.min(end,w.end)-Math.max(start,w.start)>.035))continue;
+  result=[...result.filter(w=>!inside.includes(w)),...span].sort((a,b)=>a.start-b.start);
+ }
+ return mergeWindowWords(result,clean,duration);
+}
