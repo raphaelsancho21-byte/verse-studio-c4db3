@@ -14,6 +14,7 @@ export function paintExtra(ctx,clip,w,h,elapsed,words,current,wordStart,family){
  ctx.textBaseline='middle';ctx.textAlign='center';ctx.fillStyle=color;
  function fit(text,size,wt=weight,width=W){font(size,wt);return Math.min(size,size*width/Math.max(1,ctx.measureText(text).width));}
  function line(text,x,y,size,alpha=1,wt=weight){ctx.save();font(size,wt);ctx.globalAlpha*=alpha;ctx.fillText(text,x,y);ctx.restore();}
+ if(clip.captionTiming==='cue'&&['spotlight','cascade','terminal'].includes(style)){const phrase=words.join(' '),size=fit(phrase,Math.min(s*1.1,H*.3));if(style==='spotlight'){ctx.shadowColor=color;ctx.shadowBlur=size*.16;}line(phrase,0,0,size);return;}
  if(style==='nightfall'){
    // Keep the full phrase at a stable size, revealing each word at its own timestamp.
    const full=words.join(' '),compression=.68;
