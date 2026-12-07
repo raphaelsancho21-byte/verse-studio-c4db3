@@ -1,9 +1,7 @@
 import {alignReference} from './reference-align.js';
 import { faithfulPrompt, gaps, insertGapWords, credibleRecovery } from './repetition-recovery.js';
 import { chooseMusical } from './musical.js';
-import { FFmpeg } from '@ffmpeg/ffmpeg';
-import coreURL from '@ffmpeg/core?url';
-import wasmURL from '@ffmpeg/core/wasm?url';
+
 
 let engine, queue=Promise.resolve();
 const keyName='verse.groq.key';
@@ -11,7 +9,7 @@ const getKey=()=>localStorage.getItem(keyName)||'';
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json'}});
 const safeName=f=>f.name.replace(/\.[^.]+$/,'').replace(/[^\w.-]/g,'_')||'audio';
 async function ffmpeg(){
-  if(!engine){let ff=new FFmpeg();await ff.load({coreURL:new URL(coreURL,location.href).href,wasmURL:new URL(wasmURL,location.href).href});engine=ff;}
+  if(!engine){const [{FFmpeg},{default:coreURL},{default:wasmURL}]=await Promise.all([import('@ffmpeg/ffmpeg'),import('@ffmpeg/core?url'),import('@ffmpeg/core/wasm?url')]);let ff=new FFmpeg();try{await ff.load({coreURL:new URL(coreURL,location.href).href,wasmURL:new URL(wasmURL,location.href).href});engine=ff;}catch(e){ff.terminate();throw e;}}
   return engine;
 }
 function enqueueFFmpeg(run){
