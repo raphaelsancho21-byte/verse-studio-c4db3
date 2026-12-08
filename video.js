@@ -320,4 +320,49 @@ subtitleStudio=setupSubtitleStudio({getMedia:getSubtitleMedia,seek,pause,say,bus
  }
  selected=null;render();showRight('subtitles');
 }});
+
+function nativeRows(data,offset,duration){
+ const tracks=[data.primary,...(data.tracks||[])].filter(Boolean);
+ for(const track of tracks){
+  if(track.syncLevel!=='word'||track.nativeWordTiming===false)continue;
+  const rows=[];
+  for(const line of track.timed||[]){
+   if(line.isInstrumental||line.isCue||line.granularity==='phrase'||line.granularity==='character')continue;
+   const words=line.words??track.words?.[line.id]??[];
+   if(!words.length)continue;
+   for(const word of words){
+    const text=String(word.text||'').trim();
+    if(!text||/\s/.test(text)||!Number.isFinite(word.start)||!Number.isFinite(word.end)||word.end<=word.start)continue;
+    const start=Math.max(0,word.start/1000-offset),end=Math.min(duration,word.end/1000-offset);
+    if(end>start)rows.push({text,start,end});
+   }
+  }
+  if(rows.length)return {rows:rows.sort((a,b)=>a.start-b.start),provider:track.upstreamProvider||track.provider||'LiriQo'};
+ }
+ throw Error('Nenhuma letra com tempos nativos por palavra encontrada para este recorte. Nenhuma estimativa foi aplicada.');
+}
+const nativePanel=document.createElement('div');nativePanel.className='studio-step';
+nativePanel.innerHTML='<h3>Lyrics automáticas · tempos nativos</h3><label>Música e artista ou link Spotify/YouTube<input id="nativeQuery" placeholder="Título — artista"></label><label>Início do recorte na música original (s)<input id="nativeOffset" type="number" min="0" step="0.01" placeholder="0 se for a música completa"></label><button id="nativeGenerate" class="wide primary">Buscar e gerar lyrics</button><p id="nativeStatus" class="muted" role="status"></p>';
+$('subFile').closest('.studio-step').before(nativePanel);
+$('nativeGenerate').onclick=async()=>{
+ if(workBusy()||projectBusy)return;
+ const status=message=>{$('nativeStatus').textContent=message;say(message);};
+ let media,query,offset;
+ try{media=getSubtitleMedia();query=$('nativeQuery').value.trim();if(!query)throw Error('Informe o título e artista ou link da música.');if(!$('nativeOffset').value.trim())throw Error('Informe onde começa o trecho na música original (0 para faixa completa).');offset=Number($('nativeOffset').value);if(!Number.isFinite(offset)||offset<0)throw Error('Início inválido.');}catch(e){return status(e.message);}
+ subtitleBusy=true;$('nativeGenerate').disabled=true;pause();
+ try{
+  let client=localStorage.getItem('verse-liriqo-client');if(!client){client=crypto.randomUUID();localStorage.setItem('verse-liriqo-client',client);}
+  status('Buscando timestamps originais nos provedores…');
+  const response=await fetch('/api/native-lyrics',{method:'POST',headers:{'Content-Type':'application/json','X-Verse-Local':'1'},body:JSON.stringify({query,client}),signal:AbortSignal.timeout(50000)});
+  const data=await response.json();if(!response.ok||data.error)throw Error(String(data.error||'Consulta indisponível.'));
+  const match=nativeRows(data,offset,media.duration);
+  const source=clips.find(c=>c.id===media.id);if(!source||source.start!==media.start||source.in!==media.in||source.duration!==media.duration)throw Error('O recorte mudou durante a busca.');
+  const title=[data.metadata?.title,data.metadata?.artist].filter(Boolean).join(' — ')||query;
+  if(!confirm('Aplicar '+match.rows.length+' palavras de '+title+'? Fonte: '+match.provider+'. Confira se é a mesma gravação.'))return status('Cancelado.');
+  checkpoint();clips=clips.filter(c=>!(c.lane==='text'&&c.lyricSource===media.id));
+  for(const row of match.rows){const t=addText(row.text,source.start+row.start,row.end-row.start);t.lyricSource=source.id;t.captionTiming='cue';t.nativeLyricsProvider=match.provider;}
+  selected=null;render();status(match.rows.length+' palavras sincronizadas · '+title+' · Fonte: '+match.provider);
+ }catch(e){status(e.message);}finally{subtitleBusy=false;$('nativeGenerate').disabled=false;}
+};
+
 design.sync();render();
