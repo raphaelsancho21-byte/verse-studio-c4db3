@@ -9,6 +9,20 @@ import lyricsSearch from './netlify/functions/lyrics-search.mjs';
 function localLyrics(){
   return {name:'verse-local-lyrics',configureServer(server){
     let busy=false;
+    server.middlewares.use('/api/native-lyrics',async(req,res)=>{
+      const reply=(code,data)=>{res.statusCode=code;res.setHeader('Content-Type','application/json');res.end(JSON.stringify(data));};
+      if(req.method!=='POST'||!/^127\.0\.0\.1:\d+$/.test(req.headers.host||'')||req.headers.origin!=='http://'+req.headers.host||req.headers['x-verse-local']!=='1')return reply(403,{error:'Solicitação local inválida.'});
+      try{
+        let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>8192)return reply(413,{error:'Consulta muito grande.'});}
+        const input=JSON.parse(raw),query=String(input.query||'').trim(),client=String(input.client||'');
+        if(!query||query.length>250||!/^[a-zA-Z0-9-]{12,80}$/.test(client))return reply(400,{error:'Informe título e artista ou link válido.'});
+        const url=new URL('https://api.liriqo-alfarrizi.my.id/v1/lyrics');
+        if(/^https:\/\/(open\.spotify\.com|www\.youtube\.com|youtu\.be)\//i.test(query))url.searchParams.set('url',query);else url.searchParams.set('Q',query);
+        const result=await fetch(url,{headers:{'User-Agent':'VERSE-Studio/2.0','X-Client-ID':client},signal:AbortSignal.timeout(45000)});
+        if(!result.ok)return reply(result.status,{error:'LiriQo HTTP '+result.status});
+        const data=await result.json();return reply(200,data);
+      }catch(e){return reply(502,{error:'Falha na consulta: '+e.message});}
+    });
     server.middlewares.use('/api/local-effects',async(req,res)=>{
       const fail=(status,error)=>{if(res.destroyed)return;res.statusCode=status;res.setHeader('Content-Type','application/json');res.end(JSON.stringify({error}));};
       if(req.method!=='POST'||!/^127\.0\.0\.1:\d+$/.test(req.headers.host||'')||req.headers.origin!=='http://'+req.headers.host||req.headers['x-verse-local']!=='1')return fail(403,'Solicitação local inválida.');
